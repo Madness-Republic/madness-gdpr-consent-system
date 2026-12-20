@@ -141,6 +141,17 @@ if (!preg_match('/^\d+\.\d+\.\d+$/', $old_version)) {
     exit;
 }
 
+// One update at a time
+$lock_fp = @fopen(__DIR__ . '/../logs/.update.lock', 'c');
+if (!$lock_fp) {
+    echo json_encode(['success' => false, 'error' => 'Cannot create logs/.update.lock: check that logs/ exists and is writable.']);
+    exit;
+}
+if (!flock($lock_fp, LOCK_EX | LOCK_NB)) {
+    echo json_encode(['success' => false, 'error' => 'Update already running.']);
+    exit;
+}
+
 $repo = 'Madness-Republic/madness-gdpr-consent-system';
 $zip_url = "https://github.com/{$repo}/archive/refs/heads/main.zip";
 $tmp = sys_get_temp_dir() . '/gdpr_update_' . bin2hex(random_bytes(8));
@@ -204,6 +215,7 @@ try {
     }
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($module_root, FilesystemIterator::SKIP_DOTS));
     foreach ($it as $f) {
+        if (!$f->isFile() || $f->isLink()) continue;
         $rel = str_replace('\\', '/', substr($f->getPathname(), strlen($module_root) + 1));
         if (strpos($rel, 'logs/') === 0 || strpos($rel, '.git/') === 0) continue;
         if (!$bk->addFile($f->getPathname(), $rel)) {
@@ -219,19 +231,19 @@ try {
         throw new RuntimeException('Could not write the backup; update not applied.');
     }
 
-    // Keep only the most recent backups
-    $old = glob($backup_dir . '/backup_before_*.zip') ?: [];
-    usort($old, function ($a, $b) { return filemtime($b) <=> filemtime($a) ?: strcmp($b, $a); });
-    foreach (array_slice($old, GDPR_UPD_KEEP_BACKUPS) as $f) {
-        if ($f !== $backup_file) @unlink($f);
-    }
-
     // 5. Copy new files
     try {
         upd_copy($inner_folder, $module_root);
     } catch (RuntimeException $e) {
         throw new RuntimeException('File replacement failed: ' . $e->getMessage()
             . '. Restore the backup logs/' . basename($backup_file) . ' by hand.');
+    }
+
+    // Keep only (after a successful copy) the most recent backups
+    $old = glob($backup_dir . '/backup_before_*.zip') ?: [];
+    usort($old, function ($a, $b) { return filemtime($b) <=> filemtime($a) ?: strcmp($b, $a); });
+    foreach (array_slice($old, GDPR_UPD_KEEP_BACKUPS) as $f) {
+        if ($f !== $backup_file) @unlink($f);
     }
 
     echo json_encode(['success' => true, 'version' => $new_version, 'backup' => 'logs/' . basename($backup_file)]);

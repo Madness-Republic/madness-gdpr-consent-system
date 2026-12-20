@@ -23,6 +23,17 @@ function gdpr_is_https(): bool
     return (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 }
 
+/** Cookie path = module folder (parent of dashboard/ and docs/), with trailing slash; '/' as fallback. */
+function gdpr_cookie_path(): string
+{
+    $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+    $dir = dirname(dirname($script));
+    if ($script === '' || $dir === '.' || $dir === '/' || $dir === '\\' || $dir === '') {
+        return '/';
+    }
+    return rtrim($dir, '/') . '/';
+}
+
 /** Start the admin session with safe cookie settings. Call before any output. */
 function gdpr_session_start(): void
 {
@@ -32,7 +43,7 @@ function gdpr_session_start(): void
     session_name('gdpr_admin');
     session_set_cookie_params([
         'lifetime' => 0,
-        'path' => '/',
+        'path' => gdpr_cookie_path(),
         'secure' => gdpr_is_https(),
         'httponly' => true,
         'samesite' => 'Strict',
@@ -217,6 +228,29 @@ function gdpr_login_blocked_for(): int
         return max(1, GDPR_LOGIN_WINDOW - (time() - (int) $e['first']));
     }
     return 0;
+}
+
+/** Count a login attempt atomically BEFORE verifying. False = already blocked. */
+function gdpr_login_attempt(): bool
+{
+    $key = gdpr_client_key();
+    $allowed = false;
+    gdpr_throttle_update(function ($d) use ($key, &$allowed) {
+        $now = time();
+        if (isset($d[$key]) && $now - (int) $d[$key]['first'] > GDPR_LOGIN_WINDOW) {
+            unset($d[$key]);
+        }
+        if (!isset($d[$key])) {
+            $d[$key] = ['first' => $now, 'fails' => 0];
+        }
+        if ((int) $d[$key]['fails'] >= GDPR_LOGIN_MAX_FAILS) {
+            return $d;
+        }
+        $d[$key]['fails']++;
+        $allowed = true;
+        return $d;
+    });
+    return $allowed;
 }
 
 function gdpr_login_failed(): void

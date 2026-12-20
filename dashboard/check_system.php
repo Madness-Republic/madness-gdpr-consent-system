@@ -71,11 +71,12 @@ if (!is_dir($logs_dir)) {
 
     // 3. Real protection test: a probe file in logs/ must NOT be downloadable over HTTP.
     // Works with any web server (an .htaccess file alone protects nothing on nginx).
-    $probe_name = '.gdpr_probe_' . bin2hex(random_bytes(6)) . '.csv';
+    $probe_name = 'consent_probe_' . bin2hex(random_bytes(6)) . '.csv';
     $probe_path = $logs_dir . $probe_name;
     $probe_status = 'warning';
     $probe_msg = $t['sys_msg_logs_untestable'];
     if (is_writable($logs_dir) && file_put_contents($probe_path, "probe\n") !== false) {
+      try {
         $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
         $base_path = rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME']))), '/');
         $probe_url = ($https ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . $base_path . '/logs/' . $probe_name;
@@ -87,10 +88,13 @@ if (!is_dir($logs_dir)) {
             $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_close($ch);
         } else {
-            $headers = @get_headers($probe_url);
+            $ctx = stream_context_create(['http' => ['follow_location' => 0, 'timeout' => 5, 'ignore_errors' => true]]);
+            $headers = @get_headers($probe_url, false, $ctx);
             if ($headers && preg_match('/\s(\d{3})\s/', $headers[0], $m)) $code = (int) $m[1];
         }
+      } finally {
         @unlink($probe_path);
+      }
         if ($code === 200) {
             $probe_status = 'fail';
             $probe_msg = $t['sys_msg_logs_public'];
@@ -153,7 +157,7 @@ $results[] = [
 
 // 6. Content Files
 $content_dir = $root_dir . 'content/';
-$policy_files = glob($content_dir . 'policy_*.html');
+$policy_files = glob($content_dir . 'policy_*.html') ?: [];
 $results[] = [
     'id' => 'policy',
     'name' => $t['sys_check_policy'],

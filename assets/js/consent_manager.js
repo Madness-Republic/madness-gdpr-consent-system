@@ -111,7 +111,7 @@ class ConsentManager {
         if (!wantGa4 && !wantAds) return;
 
         // The host page loads and configures gtag.js by itself: leave its tags alone.
-        if (document.querySelector('script[src*="googletagmanager.com/gtag/js"]:not(#gdpr-gtag-script)')) return;
+        if (document.querySelector('script[src*="googletagmanager.com/gtag/js"]:not(#gdpr-gtag-script):not([type="text/plain"])')) return;
 
         if (!document.getElementById('gdpr-gtag-script')) {
             const script = document.createElement('script');
@@ -197,7 +197,8 @@ class ConsentManager {
             if (c.indexOf(nameEQ) !== 0) return;
             try {
                 const value = JSON.parse(decodeURIComponent(c.substring(nameEQ.length)));
-                if (value && typeof value === 'object') found.push(value);
+                if (value && typeof value === 'object' && !Array.isArray(value) &&
+                    typeof value.analytics === 'boolean' && typeof value.marketing === 'boolean') found.push(value);
             } catch (e) { /* unreadable copy: ignored */ }
         });
         return found;
@@ -247,6 +248,9 @@ class ConsentManager {
     // Save consent to cookie and update GCM
     saveConsent(preferences) {
         const previousId = this.consent && this.consent.consent_id;
+        // Revocation of a category already granted: scripts and gtag already running need a reload to stop
+        const revoked = !!(this.consent && ((this.consent.analytics === true && !preferences.analytics) ||
+            (this.consent.marketing === true && !preferences.marketing)));
         this.consent = preferences;
 
         // Ensure Consent ID exists (kept across changes of the same choice)
@@ -277,6 +281,8 @@ class ConsentManager {
 
         // Dispatch event for other scripts
         window.dispatchEvent(new CustomEvent('gdpr-consent-updated', { detail: preferences }));
+
+        if (revoked) window.location.reload(); // the log request (keepalive) has already been sent
     }
 
     // Send Log to Server (the server records which site it comes from)
@@ -289,6 +295,8 @@ class ConsentManager {
                 consent_id: prefs.consent_id,
                 preferences: prefs
             })
+        }).then(res => {
+            if (!res.ok) console.warn("GDPR Log: server answered " + res.status);
         }).catch(err => console.error("GDPR Log Error:", err));
     }
 
@@ -306,6 +314,7 @@ class ConsentManager {
                 // Create a replacement script
                 const newScript = document.createElement('script');
                 newScript.type = 'text/javascript';
+                if (script.nonce) newScript.nonce = script.nonce;
 
                 if (script.src) {
                     newScript.src = script.src;

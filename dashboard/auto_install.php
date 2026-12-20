@@ -10,6 +10,10 @@ $target_file = is_string($_POST['target_file'] ?? '') ? ($_POST['target_file'] ?
 $module_dir = realpath(__DIR__ . '/../');
 // Root of the website (the module lives in root/<module folder>)
 $base_dir = realpath(__DIR__ . '/../../');
+if ($module_dir === false || $base_dir === false) {
+    echo json_encode(['error' => 'Cannot resolve the module folder or the site root.']);
+    exit;
+}
 $backup_dir = $module_dir . '/logs/install_backups';
 
 // Files the scan offers
@@ -30,7 +34,7 @@ $allowed_files = [
 /**
  * Resolve a site-relative path to a safe target, or false.
  * Must be an existing file inside the site root (separator-aware), outside the module folder,
- * not config.php, and with a .php/.html/.htm extension.
+ * not config.php, and with a .php extension (an include would not run in static HTML).
  */
 function get_target_path($file)
 {
@@ -53,7 +57,7 @@ function get_target_path($file)
     if (strtolower(basename($path)) === 'config.php') {
         return false;
     }
-    if (!in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['php', 'html', 'htm'], true)) {
+    if (!in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['php'], true)) {
         return false;
     }
     return $path;
@@ -145,6 +149,10 @@ if ($action === 'install') {
         out(['error' => 'Already installed.']);
     }
 
+    $pos = strripos($content, '</body>');
+    if ($pos === false) {
+        out(['error' => 'No </body> found in the file: add the include manually (<?php include_once __DIR__ . \'/' . $rel_path . '\'; ?>) before the end of the page.']);
+    }
     // Backup in logs/install_backups (web-denied); never overwrite the first original
     if (!is_dir($backup_dir) && !@mkdir($backup_dir, 0755, true) && !is_dir($backup_dir)) {
         out(['error' => 'Backup creation failed. Aborting.']);
@@ -155,12 +163,7 @@ if ($action === 'install') {
     }
 
     $code = "\n<?php include_once __DIR__ . '/{$rel_path}'; ?>\n";
-    $pos = strripos($content, '</body>');
-    if ($pos !== false) {
-        $content = substr($content, 0, $pos) . $code . substr($content, $pos);
-    } else {
-        $content .= $code;
-    }
+    $content = substr($content, 0, $pos) . $code . substr($content, $pos);
 
     if (gdpr_atomic_write($path, $content)) {
         out(['success' => true]);

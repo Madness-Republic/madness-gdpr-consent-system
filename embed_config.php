@@ -32,8 +32,8 @@ $gdpr_public = gdpr_public_settings();
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
 $site = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? '');
 $privacy = $gdpr_public['config']['privacy_url'];
-if ($privacy === null || $privacy === '') {
-    $privacy = '/privacy.php';
+if (!is_string($privacy) || $privacy === '') {
+    $privacy = '/privacy.php'; // gdpr_public_settings() already validated it
 }
 if (!preg_match('#^https?://#i', $privacy)) {
     $privacy = $site . '/' . ltrim($privacy, '/');

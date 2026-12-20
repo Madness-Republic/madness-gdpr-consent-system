@@ -58,6 +58,7 @@ $preferences = [];
 foreach (['necessary', 'analytics', 'marketing'] as $key) {
     $preferences[$key] = !empty($raw_prefs[$key]);
 }
+$preferences['necessary'] = true; // always on
 if (isset($raw_prefs['policy_version']) && is_scalar($raw_prefs['policy_version'])) {
     $preferences['policy_version'] = substr(preg_replace('/[^0-9A-Za-z.:_-]/', '', (string) $raw_prefs['policy_version']), 0, 32);
 }
@@ -91,7 +92,8 @@ if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
 // CSV formula injection: neutralize cells starting with = + - @ tab or CR
 $csv_safe = function ($v) {
     $v = (string) $v;
-    return ($v !== '' && strpos("=+-@\t\r", $v[0]) !== false) ? "'" . $v : $v;
+    $t = ltrim($v);
+    return ($t !== '' && strpos("=+-@\t\r", $t[0]) !== false || ($v !== '' && strpos("\t\r", $v[0]) !== false)) ? "'" . $v : $v;
 };
 $log_entry = array_map($csv_safe, [
     $timestamp,
@@ -118,14 +120,22 @@ if (!file_exists($htaccess_path)) {
 
 $log_file = $log_dir . '/consent_' . date('Y-m-d') . '.csv';
 
+// Daily size cap (20 MB): refuse instead of filling the disk
+clearstatcache(true, $log_file);
+if (is_file($log_file) && filesize($log_file) > 20 * 1024 * 1024) {
+    http_response_code(507);
+    echo json_encode(['error' => 'Daily log limit reached']);
+    exit;
+}
+
 $fp = fopen($log_file, 'a');
 if ($fp && flock($fp, LOCK_EX)) {
     // Header only if the file is still empty once we hold the lock
     fseek($fp, 0, SEEK_END);
     if (ftell($fp) === 0) {
-        fputcsv($fp, ['Timestamp', 'ConsentID', 'IP_Anon', 'Preferences', 'UserAgent', 'Site']);
+        fputcsv($fp, ['Timestamp', 'ConsentID', 'IP_Anon', 'Preferences', 'UserAgent', 'Site'], ',', '"', '');
     }
-    fputcsv($fp, $log_entry);
+    fputcsv($fp, $log_entry, ',', '"', '');
     fflush($fp);
     flock($fp, LOCK_UN);
     fclose($fp);

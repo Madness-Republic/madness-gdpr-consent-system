@@ -60,10 +60,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['logout'])) {
 // Handle Login
 $login_error = '';
 if ($gdpr_admin_pass !== null && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_password'])) {
-    $wait = gdpr_login_blocked_for();
     if (!gdpr_csrf_valid()) {
         $login_error = $t['csrf_error'] ?? 'Security token expired. Reload the page and try again.';
-    } elseif ($wait > 0) {
+    } elseif (!gdpr_login_attempt()) {
+        $wait = gdpr_login_blocked_for();
         $login_error = str_replace('{minutes}', (string) max(1, (int) ceil($wait / 60)), $t['login_blocked'] ?? 'Too many attempts. Try again in {minutes} minutes.');
     } elseif (is_string($_POST['login_password']) && password_verify($_POST['login_password'], $gdpr_admin_pass)) {
         gdpr_login_succeeded();
@@ -71,7 +71,6 @@ if ($gdpr_admin_pass !== null && $_SERVER['REQUEST_METHOD'] === 'POST' && isset(
         header("Location: " . $_SERVER['PHP_SELF'] . "?lang=" . urlencode($ui_lang));
         exit;
     } else {
-        gdpr_login_failed();
         $login_error = $t['wrong_pass'];
     }
 }
@@ -354,13 +353,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
         if ($new_pw !== '') {
             $cur_pw = isset($_POST['current_password']) && is_string($_POST['current_password']) ? $_POST['current_password'] : '';
             $conf_pw = isset($_POST['new_password_confirm']) && is_string($_POST['new_password_confirm']) ? $_POST['new_password_confirm'] : '';
-            if (!password_verify($cur_pw, $gdpr_admin_pass)) {
+            if (!gdpr_login_attempt()) {
+                $wait = gdpr_login_blocked_for();
+                $save_warnings[] = str_replace('{minutes}', (string) max(1, (int) ceil($wait / 60)), $t['login_blocked'] ?? 'Too many attempts. Try again in {minutes} minutes.');
+            } elseif (!password_verify($cur_pw, $gdpr_admin_pass)) {
                 $save_warnings[] = $t['pass_err_current'] ?? 'Password not changed: the current password is wrong.';
             } elseif ($new_pw !== $conf_pw) {
                 $save_warnings[] = $t['pass_err_match'] ?? 'Password not changed: the two new passwords are different.';
             } elseif (strlen($new_pw) < GDPR_MIN_PASSWORD) {
                 $save_warnings[] = str_replace('{min}', (string) GDPR_MIN_PASSWORD, $t['pass_err_short'] ?? 'Password not changed: use at least {min} characters.');
             } else {
+                gdpr_login_succeeded();
                 $new_pass_hash = password_hash($new_pw, PASSWORD_DEFAULT);
                 $password_changed = true;
             }
@@ -427,9 +430,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
             // Save Policies (if posted)
             if (isset($_POST["policy_$lang"]) && is_string($_POST["policy_$lang"])) {
                 $policy_file = __DIR__ . "/../content/policy_$lang.html";
-                $old_policy = file_exists($policy_file) ? file_get_contents($policy_file) : '';
-                if ($old_policy !== $_POST["policy_$lang"]) {
-                    if (gdpr_atomic_write($policy_file, $_POST["policy_$lang"])) {
+                $old_policy = file_exists($policy_file) ? (string) file_get_contents($policy_file) : '';
+                $nl = static function ($s) { return str_replace(["\r\n", "\r"], "\n", $s); };
+                $new_policy_txt = $nl($_POST["policy_$lang"]);
+                if ($nl($old_policy) !== $new_policy_txt) {
+                    // keep the line-ending style of the existing file
+                    if (strpos($old_policy, "\r\n") !== false) {
+                        $new_policy_txt = str_replace("\n", "\r\n", $new_policy_txt);
+                    }
+                    if (gdpr_atomic_write($policy_file, $new_policy_txt)) {
                         // New policy text = new date and new version: visitors are asked again
                         $new_policy_date = date('Y-m-d');
                     } else {
@@ -472,10 +481,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
         $config_content .= "\$gdpr_bg_opacity = " . $ve($bg_op) . ";\n\n";
         $config_content .= "// 4. Text Settings\n";
 
-        foreach ($dynamic_texts as $lang => $txt) {
-            // $lang is already validated (known code, /^[a-z]{2}(_[A-Z]{2})?$/): safe in a variable name
-            $config_content .= "\$gdpr_text_title_$lang = " . $ve($txt['title']) . ";\n";
-            $config_content .= "\$gdpr_text_desc_$lang = " . $ve($txt['desc']) . ";\n";
+        foreach (array_keys($available_langs) as $lang) {
+            // $lang is a known code; keep the validity check for the variable name
+            if (!preg_match('/^[a-z]{2}(_[A-Z]{2})?$/', $lang)) {
+                continue;
+            }
+            // enabled language: posted text; disabled language: keep the previous text
+            if (isset($dynamic_texts[$lang])) {
+                $tt = $dynamic_texts[$lang]['title'];
+                $td = $dynamic_texts[$lang]['desc'];
+            } else {
+                $tt = ${"gdpr_text_title_$lang"} ?? null;
+                $td = ${"gdpr_text_desc_$lang"} ?? null;
+            }
+            if ($tt !== null) {
+                $config_content .= "\$gdpr_text_title_$lang = " . $ve($tt) . ";\n";
+            }
+            if ($td !== null) {
+                $config_content .= "\$gdpr_text_desc_$lang = " . $ve($td) . ";\n";
+            }
         }
 
         $config_content .= "?>";
@@ -1033,7 +1057,7 @@ foreach ($enabled_langs_to_load as $lang) {
                     <input type="password" name="current_password" autocomplete="current-password" placeholder="<?php echo h($t['current_pass_placeholder'] ?? 'Current password'); ?>" style="width: 100%; padding: 10px; background: #0f172a; border: 1px solid #475569; color: white; border-radius: 6px;">
                     <input type="password" name="new_password" autocomplete="new-password" minlength="<?php echo GDPR_MIN_PASSWORD; ?>" placeholder="<?php echo $t['change_pass_placeholder']; ?>" style="width: 100%; padding: 10px; background: #0f172a; border: 1px solid #475569; color: white; border-radius: 6px;" >
                     <input type="password" name="new_password_confirm" autocomplete="new-password" placeholder="<?php echo h($t['confirm_pass_placeholder'] ?? 'Repeat the new password'); ?>" style="width: 100%; padding: 10px; background: #0f172a; border: 1px solid #475569; color: white; border-radius: 6px;" >
-                    <div class="help-text"><?php echo $t['pass_help']; ?> <?php echo h(str_replace('<built-in function min>', (string) GDPR_MIN_PASSWORD, $t['pass_min_help'] ?? 'Minimum <built-in function min> characters. Leave empty to keep the current password.')); ?></div>
+                    <div class="help-text"><?php echo $t['pass_help']; ?> <?php echo h(str_replace('{min}', (string) GDPR_MIN_PASSWORD, $t['pass_min_help'] ?? 'Minimum {min} characters. Leave empty to keep the current password.')); ?></div>
                 </div>
             </div>
             <div class="card">
@@ -1518,79 +1542,82 @@ foreach ($enabled_langs_to_load as $lang) {
         }
 
         function renderScanResults(files) {
+            const el = (tag, css, text) => {
+                const n = document.createElement(tag);
+                if (css) n.style.cssText = css;
+                if (text !== undefined) n.textContent = text;
+                return n;
+            };
+            resultsContainer.textContent = '';
             if(!files || files.length === 0) {
-                resultsContainer.innerHTML = '<p>No compatible files found.</p>';
+                resultsContainer.appendChild(el('p', '', 'No compatible files found.'));
                 return;
             }
 
             // check if any file is already installed
             const anyInstalled = files.some(f => f.installed);
 
-            let html = `<p style="font-size:0.85rem; color:#94a3b8; margin-bottom:15px;">
-                            ℹ️ Choose <strong>only one</strong> file to install the banner (Best choice: <em>footer.php</em>).
-                        </p>`;
+            const info = el('p', 'font-size:0.85rem; color:#94a3b8; margin-bottom:15px;');
+            info.appendChild(document.createTextNode('ℹ️ Choose '));
+            info.appendChild(el('strong', '', 'only one'));
+            info.appendChild(document.createTextNode(' file to install the banner (Best choice: '));
+            info.appendChild(el('em', '', 'footer.php'));
+            info.appendChild(document.createTextNode(').'));
+            resultsContainer.appendChild(info);
 
             if (anyInstalled) {
-                 html += `<div style="background:rgba(16, 185, 129, 0.1); border:1px solid #059669; color:#34d399; padding:10px; border-radius:6px; margin-bottom:15px; font-size:0.9rem;">
-                            ✅ The banner is already installed! You don't need to do anything else.
-                          </div>`;
+                resultsContainer.appendChild(el('div', 'background:rgba(16, 185, 129, 0.1); border:1px solid #059669; color:#34d399; padding:10px; border-radius:6px; margin-bottom:15px; font-size:0.9rem;', "✅ The banner is already installed! You don't need to do anything else."));
             }
 
-            html += `<table style="width:100%; border-collapse: collapse; color: #cbd5e1; font-size: 0.9rem;">
-                <thead>
-                    <tr style="border-bottom: 2px solid #334155; text-align: left;">
-                        <th style="padding: 10px;">${msgs.file}</th>
-                        <th style="padding: 10px;">${msgs.status}</th>
-                        <th style="padding: 10px;">${msgs.action}</th>
-                    </tr>
-                </thead>
-                <tbody>`;
+            const table = el('table', 'width:100%; border-collapse: collapse; color: #cbd5e1; font-size: 0.9rem;');
+            const thead = el('thead');
+            const hr = el('tr', 'border-bottom: 2px solid #334155; text-align: left;');
+            [msgs.file, msgs.status, msgs.action].forEach(label => hr.appendChild(el('th', 'padding: 10px;', label)));
+            thead.appendChild(hr);
+            table.appendChild(thead);
+            const tbody = el('tbody');
 
             files.forEach(f => {
                 if(!f.exists) return; // Skip non-existent
-                
-                let isRecommended = f.file.includes('footer.php');
-                let fileNameDisplay = `<b>${f.file}</b>` + (isRecommended ? ' <span style="font-size:0.75rem; background:#f59e0b; color:black; padding:2px 6px; border-radius:4px; margin-left:5px;">RECOMMENDED</span>' : '');
 
-                let statusIcon = '';
-                if(!f.writable) statusIcon = `<span style="color:#ef4444">${msgs.not_writable}</span>`;
-                else if(f.installed) statusIcon = `<span style="color:#10b981">${msgs.installed}</span>`;
-                else statusIcon = `<span style="color:#f59e0b">${msgs.not_installed}</span>`;
-                
-                let btn = '';
+                const name = String(f.file);
+                const tdName = el('td', 'padding: 10px;');
+                tdName.appendChild(el('b', '', name));
+                if (name.includes('footer.php')) {
+                    tdName.appendChild(el('span', 'font-size:0.75rem; background:#f59e0b; color:black; padding:2px 6px; border-radius:4px; margin-left:5px;', 'RECOMMENDED'));
+                }
+
+                const tdStatus = el('td', 'padding: 10px;');
+                if(!f.writable) tdStatus.appendChild(el('span', 'color:#ef4444', msgs.not_writable));
+                else if(f.installed) tdStatus.appendChild(el('span', 'color:#10b981', msgs.installed));
+                else tdStatus.appendChild(el('span', 'color:#f59e0b', msgs.not_installed));
+
+                const tdAct = el('td', 'padding: 10px;');
                 if(f.writable) {
                     if(!f.installed) {
                         // Disable install button if ANY file is already installed (to prevent duplicates)
-                        // Unless this specific file is the one (logic handled by !f.installed)
-                        let disabledAttr = anyInstalled ? 'disabled style="opacity:0.5; cursor:not-allowed;"' : '';
-                        let btnStyle = anyInstalled ? 'background:#475569; color:#94a3b8;' : 'background:#10b981; color:white; cursor:pointer;';
-                        
-                        btn = `<button type="button" onclick="runInstaller('install', '${f.file}')" ${disabledAttr}
-                                style="${btnStyle} border:none; padding: 5px 10px; border-radius:4px;">
-                                ${msgs.btn_install}
-                               </button>`;
+                        const btn = el('button', 'border:none; padding: 5px 10px; border-radius:4px;' + (anyInstalled ? 'opacity:0.5; cursor:not-allowed; background:#475569; color:#94a3b8;' : 'background:#10b981; color:white; cursor:pointer;'), msgs.btn_install);
+                        btn.type = 'button';
+                        btn.disabled = anyInstalled;
+                        btn.addEventListener('click', () => runInstaller('install', name));
+                        tdAct.appendChild(btn);
+                    } else if(f.backup) {
+                        const btn = el('button', 'background: #ef4444; border:none; color:white; padding: 5px 10px; border-radius:4px; cursor:pointer;', msgs.btn_restore);
+                        btn.type = 'button';
+                        btn.addEventListener('click', () => runInstaller('restore', name));
+                        tdAct.appendChild(btn);
                     } else {
-                         // If backup exists, show restore
-                         if(f.backup) {
-                             btn = `<button type="button" onclick="runInstaller('restore', '${f.file}')" 
-                                style="background: #ef4444; border:none; color:white; padding: 5px 10px; border-radius:4px; cursor:pointer;">
-                                ${msgs.btn_restore}
-                               </button>`;
-                         } else {
-                             btn = '<span style="color:#64748b; font-style:italic;">No backup</span>';
-                         }
+                        tdAct.appendChild(el('span', 'color:#64748b; font-style:italic;', 'No backup'));
                     }
                 }
 
-                html += `<tr style="border-bottom: 1px solid #1e293b;">
-                    <td style="padding: 10px;">${fileNameDisplay}</td>
-                    <td style="padding: 10px;">${statusIcon}</td>
-                    <td style="padding: 10px;">${btn}</td>
-                </tr>`;
+                const tr = el('tr', 'border-bottom: 1px solid #1e293b;');
+                tr.append(tdName, tdStatus, tdAct);
+                tbody.appendChild(tr);
             });
 
-            html += '</tbody></table>';
-            resultsContainer.innerHTML = html;
+            table.appendChild(tbody);
+            resultsContainer.appendChild(table);
         }
 
         async function runInstaller(action, file) {

@@ -14,6 +14,25 @@ if (!function_exists('gdpr_public_settings')) {
         return (is_string($value) && preg_match('/^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/', $value)) ? $value : $fallback;
     }
 
+    // Relative path or http(s) URL only (no javascript:, data:, ...); otherwise the default privacy page
+    function gdpr_valid_privacy_url($value)
+    {
+        $default = '/privacy.php';
+        if (!is_string($value) || trim($value) === '') {
+            return $default;
+        }
+        $value = trim($value);
+        if (preg_match('#^https?://[^\s]+$#i', $value)) {
+            return $value;
+        }
+        // Relative: no scheme, no protocol-relative, no control chars or backslashes
+        if (!preg_match('#^[a-z][a-z0-9+.-]*:#i', $value) && strpos($value, '//') !== 0 &&
+            !preg_match('#[\x00-\x1f\\]#', $value)) {
+            return $value;
+        }
+        return $default;
+    }
+
     function gdpr_hex_to_rgb_list($hex)
     {
         $hex = ltrim($hex, '#');
@@ -55,6 +74,9 @@ if (!function_exists('gdpr_public_settings')) {
 
         $texts = [];
         foreach ($languages as $lang) {
+            if (!is_string($lang) || !preg_match('/^[a-z]{2}$/', $lang)) {
+                continue;
+            }
             $texts[$lang] = [
                 'title' => isset(${"gdpr_text_title_$lang"}) ? ${"gdpr_text_title_$lang"} : '',
                 'description' => isset(${"gdpr_text_desc_$lang"}) ? ${"gdpr_text_desc_$lang"} : '',
@@ -68,9 +90,9 @@ if (!function_exists('gdpr_public_settings')) {
         $config = [
             'ga4_id' => (string) ($gdpr_ga4_id ?? ''),
             'google_ads_id' => (string) ($gdpr_google_ads_id ?? ''),
-            'cookie_duration' => (int) ($gdpr_cookie_duration ?? 180),
+            'cookie_duration' => max(1, (int) ($gdpr_cookie_duration ?? 180)),
             'default_lang' => (string) ($gdpr_default_lang ?? 'it'),
-            'privacy_url' => isset($gdpr_privacy_url) ? (string) $gdpr_privacy_url : null,
+            'privacy_url' => gdpr_valid_privacy_url($gdpr_privacy_url ?? null),
             'policy_version' => (string) ($gdpr_policy_date ?? ''),
             'cookie_domain' => (string) ($gdpr_cookie_domain ?? ''),
             'floating_button' => true,
@@ -110,18 +132,18 @@ if (!function_exists('gdpr_public_settings')) {
      */
     function gdpr_cors($methods)
     {
-        $origin = isset($_SERVER['HTTP_ORIGIN']) ? rtrim($_SERVER['HTTP_ORIGIN'], '/') : '';
+        header('Vary: Origin');
+        $origin = isset($_SERVER['HTTP_ORIGIN']) ? strtolower(rtrim($_SERVER['HTTP_ORIGIN'], '/')) : '';
         if ($origin === '') {
             return '';
         }
         $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
-        $own = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? '');
+        $own = strtolower($scheme . '://' . ($_SERVER['HTTP_HOST'] ?? ''));
         if ($origin === $own) {
             return '';
         }
-        if (in_array($origin, gdpr_allowed_origins(), true)) {
+        if (in_array($origin, array_map('strtolower', gdpr_allowed_origins()), true)) {
             header('Access-Control-Allow-Origin: ' . $origin);
-            header('Vary: Origin');
             header('Access-Control-Allow-Methods: ' . $methods);
             header('Access-Control-Allow-Headers: Content-Type');
             header('Access-Control-Max-Age: 600');

@@ -6,7 +6,7 @@ include_once __DIR__ . '/../config.php';
 
 // Discover Languages for labels
 $available_langs = [];
-foreach (glob(__DIR__ . '/../languages/*.json') as $file) {
+foreach ((glob(__DIR__ . '/../languages/*.json') ?: []) as $file) {
     $code = basename($file, '.json');
     $lang_data = json_decode(file_get_contents($file), true);
     $l_name = $lang_data['language_name'] ?? strtoupper($code);
@@ -95,7 +95,7 @@ foreach (glob(__DIR__ . '/../languages/*.json') as $file) {
                 // Set lang for policy engine to correctly identify content inside policy.php
                 $_GET['lang'] = $lang;
                 echo "<div class='policy-item' id='policy-" . htmlspecialchars($lang, ENT_QUOTES) . "' style='display: none;'>";
-                include '../policy.php';
+                include __DIR__ . '/../policy.php';
                 echo "</div>";
             }
             ?>

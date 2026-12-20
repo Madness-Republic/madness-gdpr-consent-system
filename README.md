@@ -154,6 +154,7 @@ body {
 - **Auto install**: path check fixed, module files and `config.php` refused, backups moved to `logs/install_backups/`.
 - **Updater**: POST + CSRF, https only, size and time limits, zip entries checked before extraction, every copy checked, last 3 backups kept.
 - **System Check**: only 401/403/404/410 count as protected; other answers are reported as not verifiable; the fix is re-tested.
+- **Second external review (Gemini)**: saving the dashboard no longer changes the policy date when only the line endings differ (CRLF from the browser vs LF on disk), so visitors are not asked again for nothing; the log probe has no leading dot (a dotfile rule no longer gives a false "protected"); auto install refuses files without `</body>` and `.html` files; disabling a language keeps its banner texts; login attempts are counted before the password check, also for the password change; session cookie limited to the module folder; update lock and backup of empty folders fixed; `Vary: Origin` on every CORS answer; privacy URL limited to relative paths and http/https; revoking a category reloads the page so running scripts stop.
 - **Docs**: install guide and preview only after login; Basic Consent Mode only; logs described as pseudonymised personal data; script blocking limits; neutral licence wording; `config.php.sample` and policy templates without real data, Facebook Pixel or the community section.
 
 ### v1.4.5 - System Check, Updater and Docs
