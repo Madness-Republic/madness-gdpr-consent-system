@@ -28,6 +28,7 @@ class ConsentManager {
         this.cookieDomain = this.applicableCookieDomain(this.config.cookie_domain);
         this.showFloatingButton = this.config.floating_button !== false;
         this.configuredTags = {};
+        this.trackingAllowed = this.isTrackingHost();
         this.consent = this.getStoredConsent();
 
         // Policy changed since the stored choice: ask again (Garante 10/06/2021).
@@ -74,6 +75,16 @@ class ConsentManager {
         return ('.' + window.location.hostname).slice(-d.length) === d ? d : '';
     }
 
+    // Google tags load only on the hosts in $gdpr_tracking_hosts (tracking_hosts);
+    // missing (null) = every host. '.example.com' also matches the subdomains.
+    isTrackingHost() {
+        const list = this.config.tracking_hosts;
+        if (!Array.isArray(list)) return true;
+        const host = window.location.hostname.toLowerCase().replace(/\.$/, '');
+        return list.some(h => typeof h === 'string' && h !== '' &&
+            (h.charAt(0) === '.' ? (host === h.slice(1) || host.endsWith(h)) : host === h));
+    }
+
     // Initialize Google Consent Mode Defaults
     initGoogleConsentMode() {
         if (window.gtag) return; // Already initialized
@@ -109,6 +120,16 @@ class ConsentManager {
         const wantGa4 = !!(ga4Id && prefs.analytics);
         const wantAds = !!(adsId && prefs.marketing);
         if (!wantGa4 && !wantAds) return;
+
+        // Host not in tracking_hosts (e.g. localhost): banner, log and consent cookie work,
+        // but nothing is sent to Google
+        if (!this.trackingAllowed) {
+            if (!this.trackingNoticeShown) {
+                console.info('Madness GDPR: Google tags are not loaded on ' + window.location.hostname + ' (not in $gdpr_tracking_hosts)');
+                this.trackingNoticeShown = true;
+            }
+            return;
+        }
 
         // The host page loads and configures gtag.js by itself: leave its tags alone.
         if (document.querySelector('script[src*="googletagmanager.com/gtag/js"]:not(#gdpr-gtag-script):not([type="text/plain"])')) return;

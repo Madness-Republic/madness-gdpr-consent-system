@@ -230,6 +230,7 @@ $gdpr_auto_update = (isset($gdpr_auto_update) && $gdpr_auto_update === true); //
 if (!isset($gdpr_policy_date)) $gdpr_policy_date = '';
 if (!isset($gdpr_cookie_domain)) $gdpr_cookie_domain = '';
 if (!isset($gdpr_allowed_origins) || !is_array($gdpr_allowed_origins)) $gdpr_allowed_origins = [];
+if (!isset($gdpr_tracking_hosts) || !is_array($gdpr_tracking_hosts)) $gdpr_tracking_hosts = []; // only editable in config.php
 
 // Default Colors
 if (!isset($gdpr_col_primary)) $gdpr_col_primary = '#f09100';
@@ -469,6 +470,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
         $config_content .= "\$gdpr_policy_date = " . $ve($new_policy_date) . "; // YYYY-MM-DD: date shown in the policy; changing it asks consent again\n";
         $config_content .= "\$gdpr_cookie_domain = " . $ve($c_domain) . "; // e.g. '.example.com': one consent for all subdomains\n";
         $config_content .= "\$gdpr_allowed_origins = " . $ve($c_origins) . "; // sites allowed to use embed.js (CORS)\n";
+        $config_content .= "\$gdpr_tracking_hosts = " . $ve(array_values(array_filter($gdpr_tracking_hosts, 'is_string'))) . "; // hosts where Google tags load; [] = all hosts\n";
         $config_content .= "\$gdpr_enable_branding = " . $ve($en_branding) . "; // Show 'Madness' Branding\n";
         $config_content .= "\$gdpr_auto_update = " . $ve($gdpr_auto_update) . "; // true = allow the dashboard to install updates from GitHub (unsigned package)\n";
         $config_content .= "\$gdpr_enabled_languages = " . $ve($enabled_langs) . ";\n\n";

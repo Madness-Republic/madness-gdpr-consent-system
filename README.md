@@ -75,7 +75,7 @@ For other third-party scripts, modify the tag:
 ### App Integration (embed.js)
 For apps that cannot include `banner.php` (e.g. a Next.js app on a subdomain):
 
-1. In the site's `gdpr/config.php` set `$gdpr_allowed_origins = ['https://app.example.com'];` and, for one consent across subdomains, `$gdpr_cookie_domain = '.example.com';`.
+1. In the site's `gdpr/config.php` set `$gdpr_allowed_origins = ['https://app.example.com'];` and, for one consent across subdomains, `$gdpr_cookie_domain = '.example.com';`. If `$gdpr_tracking_hosts` is set, add the app host to it (e.g. `'app.example.com'`), or the app shows the banner but sends nothing to Google.
 2. In the app, before any Google tag:
 ```html
 <script>
@@ -148,9 +148,15 @@ Automatic update from the dashboard is **off by default**: the package is downlo
 - **Manual update (recommended)**: copy the files of the new version over the module folder, without `config.php`, `logs/` and `content/`.
 - **Automatic update**: write `$gdpr_auto_update = true;` in `config.php` (it cannot be turned on from the dashboard). The dashboard then shows the "Update now" button when a newer version exists; it backs up the current files in `logs/` before copying.
 
+## Tracking Hosts
+`$gdpr_tracking_hosts` lists the hosts where GA4 and Google Ads may load, e.g. `['www.example.com', 'example.com']`; `'.example.com'` covers the domain and all its subdomains. On any other host (a copy on `localhost` or `127.0.0.1`, a test server) banner, consent log and consent cookie work as usual but `gtag.js` is never loaded, even after "Accept all", so tests do not reach your analytics. An empty or missing list keeps the old behaviour (every host). The same list applies to apps using `embed.js`. Only tags loaded by the module are affected: a page that loads `gtag.js` by itself is not.
+
 ## Update Log
 
-### v1.4.8 (Latest) - Automatic Update Off by Default
+### v1.4.9 (Latest) - Tracking Hosts
+- **Google tags only on listed hosts**: new `$gdpr_tracking_hosts` in `config.php` (not editable from the dashboard, which keeps it on save). On hosts not in the list, `gtag.js` is not loaded at all; banner, log and consent cookie are unchanged. Empty or missing list = previous behaviour. See "Tracking Hosts".
+
+### v1.4.8 - Automatic Update Off by Default
 - **Automatic update off by default**: new `$gdpr_auto_update` setting, `false` unless set to `true` in `config.php`. When it is off, `perform_update.php` refuses to run and the dashboard only tells that a new version exists, with the manual steps. The dashboard keeps the value when it saves the configuration but cannot change it.
 
 

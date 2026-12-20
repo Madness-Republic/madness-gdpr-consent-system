@@ -33,6 +33,27 @@ if (!function_exists('gdpr_public_settings')) {
         return $default;
     }
 
+    // Hosts where Google tags may load: null = no restriction (option missing or empty list).
+    // 'example.com' matches that host only; '.example.com' matches it and all its subdomains.
+    // A list with no valid entry gives [] (tags load nowhere), not null.
+    function gdpr_valid_tracking_hosts($value)
+    {
+        if (!is_array($value) || count($value) === 0) {
+            return null;
+        }
+        $hosts = [];
+        foreach ($value as $h) {
+            if (!is_string($h)) {
+                continue;
+            }
+            $h = rtrim(strtolower(trim($h)), '.');
+            if (preg_match('/^\.?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/', $h)) {
+                $hosts[] = $h;
+            }
+        }
+        return array_values(array_unique($hosts));
+    }
+
     function gdpr_hex_to_rgb_list($hex)
     {
         $hex = ltrim($hex, '#');
@@ -90,6 +111,7 @@ if (!function_exists('gdpr_public_settings')) {
         $config = [
             'ga4_id' => (string) ($gdpr_ga4_id ?? ''),
             'google_ads_id' => (string) ($gdpr_google_ads_id ?? ''),
+            'tracking_hosts' => gdpr_valid_tracking_hosts($gdpr_tracking_hosts ?? null),
             'cookie_duration' => max(1, (int) ($gdpr_cookie_duration ?? 180)),
             'default_lang' => (string) ($gdpr_default_lang ?? 'it'),
             'privacy_url' => gdpr_valid_privacy_url($gdpr_privacy_url ?? null),
