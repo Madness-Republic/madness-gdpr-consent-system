@@ -1,5 +1,5 @@
 # Madness GDPR Consent System
-![Version](https://img.shields.io/badge/version-1.4.1-orange.svg)
+![Version](https://img.shields.io/badge/version-1.4.2-orange.svg)
 ![Last Update](https://img.shields.io/github/last-commit/Madness-Republic/madness-gdpr-consent-system)
 
 Lightweight, dependency-free, and modular GDPR Cookie Consent system with multi-language support, Admin Panel, and Proof of Consent.
@@ -78,14 +78,31 @@ For apps that cannot include `banner.php` (e.g. a Next.js app on a subdomain):
   function gtag(){dataLayer.push(arguments);}
   gtag('consent', 'default', {ad_storage: 'denied', ad_user_data: 'denied',
     ad_personalization: 'denied', analytics_storage: 'denied', wait_for_update: 500});
-  window.MadnessGDPR = { floating_button: false, lang: 'it', privacy_url: 'https://app.example.com/privacy' };
+  window.MadnessGDPR = { floating_button: false, lang: 'it', privacy_url: '/privacy', theme: 'host' };
 </script>
 <script src="https://www.example.com/gdpr/assets/js/embed.js" async></script>
 ```
 3. Add a "Cookie preferences" link on every page: `onclick="window.ConsentManager && window.ConsentManager.openPreferences()"` (required when the floating button is hidden).
 4. Do not load `gtag.js` in the app: the module loads it after consent. The app's CSP must allow `https://www.example.com` (script, style, connect) and the Google domains.
 
-Only `floating_button`, `lang` and `privacy_url` can be set by the app; Google IDs, cookie duration and domain, policy version and texts come from the site, so site and app never disagree.
+Only `floating_button`, `lang`, `privacy_url` and `theme` can be set by the app; Google IDs, cookie duration and domain, policy version and texts come from the site, so site and app never disagree.
+
+In the configured banner texts use `{{privacy_url}}` for the policy link (e.g. `<a href='{{privacy_url}}'>Cookie Policy</a>`): each page, site or app, fills in its own `privacy_url`.
+
+**Theme.** With `theme: 'host'` the site colours from the admin panel are not applied and the app styles the module with CSS variables set on `#gdpr-root` (the style does not touch the consent). Example for a light theme:
+```css
+#gdpr-root {
+  --gdpr-bg: #fff; --gdpr-text: #1d1d1f; --gdpr-primary: #1d1d1f; --gdpr-secondary: #5f5f66;
+  --gdpr-accent: #2563eb; --gdpr-link: #2563eb; --gdpr-modal-bg: #fff; --gdpr-modal-text: #1d1d1f;
+  --gdpr-overlay: rgba(20,20,30,.45); --gdpr-category-bg: #f6f3ec; --gdpr-border: #e3ded3;
+  --gdpr-btn-bg: #2563eb; --gdpr-btn-text: #fff; --gdpr-switch-off: #c9c4b8;
+  --gdpr-font: inherit; --gdpr-font-heading: inherit; --gdpr-font-button: inherit;
+  --gdpr-title-transform: none; --gdpr-button-transform: none;
+  --gdpr-radius: 14px; --gdpr-button-radius: 999px; --gdpr-shadow: 0 8px 30px rgba(0,0,0,.12); --gdpr-backdrop: none;
+}
+#gdpr-root .gdpr-btn-reject { --gdpr-btn-bg: #fff; --gdpr-btn-text: #2563eb; --gdpr-btn-border: 1px solid #2563eb; }
+```
+The full list of variables and the stable class names are at the top of `assets/css/cookie_style.css`. A dark theme only needs a different set of values (e.g. under `[data-theme=dark] #gdpr-root`).
 
 ### Admin Panel
 The admin panel (`gdpr/dashboard/index.php`) allows you to:
@@ -123,7 +140,13 @@ The system uses CSS variables. You can override them in your main CSS:
 
 ## Update Log
 
-### v1.4.1 (Latest) - Shared Cookie Fix
+### v1.4.2 (Latest) - App Theme and Clearer Categories
+- **Theme for apps**: `theme: 'host'` in `window.MadnessGDPR` (embed.js) skips the site colours; the app restyles banner and preferences with documented CSS variables (`--gdpr-*`) and stable class names. The site look is unchanged.
+- **Variables instead of fixed values**: fonts, uppercase, radii, borders, shadows, overlay, button background and switch colours are now `--gdpr-*` variables, with the previous values as defaults.
+- **Readable links**: the policy link in the banner no longer has a fixed white colour (new `--gdpr-link`, default: text colour); older configured texts with an inline colour are overridden too.
+- **Category texts**: Statistics names Google Analytics 4 and no longer says the data are anonymous; Marketing names Google Ads instead of Facebook Pixel (it/en/es).
+
+### v1.4.1 - Shared Cookie Fix
 - **Two copies of the consent cookie**: when an old host-only cookie and a newer one on the common domain coexist (choice made on another subdomain), the module reads both, keeps the one on the common domain (the most recent) and deletes the host-only copy, whatever order the browser returns them in.
 
 ### v1.4.0 - Embed for Apps and Shared Consent

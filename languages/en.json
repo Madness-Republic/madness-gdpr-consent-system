@@ -1,7 +1,7 @@
 {
     "language_name": "English",
     "banner_title": "We take your Privacy seriously",
-    "banner_text": "We use cookies to improve your experience, analyze traffic, and personalize content. Read our <a href='{{privacy_url}}' style='color: #fff; text-decoration: underline;'>Cookie Policy</a>. You can accept all, reject all, or manage your preferences.",
+    "banner_text": "We use cookies to improve your experience, analyze traffic, and personalize content. Read our <a href='{{privacy_url}}'>Cookie Policy</a>. You can accept all, reject all, or manage your preferences.",
     "banner_close_note": "Closing this banner with the X keeps only technical cookies.",
     "banner_scope_note": "Your choice applies to all {{domain}} websites.",
     "btn_close_banner": "Close without accepting",
@@ -13,9 +13,9 @@
     "cat_necessary": "Strictly Necessary",
     "desc_necessary": "These cookies are essential for the website to function (e.g., saving consent preferences). They cannot be disabled.",
     "cat_analytics": "Analytics & Statistics",
-    "desc_analytics": "Help us understand how users interact with the site (e.g., Google Analytics). Data is aggregated and anonymous.",
+    "desc_analytics": "Visit statistics, for example with Google Analytics 4: Google receives browsing data and a browser identifier. Enabled only with your consent.",
     "cat_marketing": "Marketing & Profiling",
-    "desc_marketing": "Used to track visitors across websites to display relevant ads (e.g., Facebook Pixel/Google Ads).",
+    "desc_marketing": "Measure the results of our Google Ads campaigns (conversions) and allow more relevant ads. Enabled only with your consent.",
     "btn_save": "Save Preferences",
     "btn_close": "Close",
     "admin": {

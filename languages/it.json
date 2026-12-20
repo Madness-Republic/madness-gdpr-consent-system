@@ -1,7 +1,7 @@
 {
     "language_name": "Italiano",
     "banner_title": "Prendiamo sul serio la tua Privacy",
-    "banner_text": "Utilizziamo cookie per migliorare la tua esperienza, analizzare il traffico e personalizzare i contenuti. Leggi la <a href='{{privacy_url}}' style='color: #fff; text-decoration: underline;'>Cookie Policy</a>. Puoi accettare tutti i cookie, rifiutarli o gestire le tue preferenze.",
+    "banner_text": "Utilizziamo cookie per migliorare la tua esperienza, analizzare il traffico e personalizzare i contenuti. Leggi la <a href='{{privacy_url}}'>Cookie Policy</a>. Puoi accettare tutti i cookie, rifiutarli o gestire le tue preferenze.",
     "banner_close_note": "Chiudendo il banner con la X continui solo con i cookie tecnici.",
     "banner_scope_note": "La tua scelta vale per tutti i siti di {{domain}}.",
     "btn_close_banner": "Chiudi senza accettare",
@@ -13,9 +13,9 @@
     "cat_necessary": "Strettamente Necessari",
     "desc_necessary": "Questi cookie sono essenziali per il funzionamento del sito (es. salvataggio preferenze consenso). Non possono essere disattivati.",
     "cat_analytics": "Analitici e Statistica",
-    "desc_analytics": "Ci aiutano a capire come gli utenti interagiscono col sito (es. Google Analytics). I dati sono aggregati e anonimi.",
+    "desc_analytics": "Statistiche sulle visite, ad esempio con Google Analytics 4: Google riceve dati di navigazione e un identificativo del browser. Si attivano solo con il tuo consenso.",
     "cat_marketing": "Marketing e Profilazione",
-    "desc_marketing": "Usati per tracciare i visitatori attraverso i siti web per mostrare annunci pertinenti (es. Pixel Facebook/Google Ads).",
+    "desc_marketing": "Misurano i risultati delle nostre campagne Google Ads (conversioni) e permettono annunci più pertinenti. Si attivano solo con il tuo consenso.",
     "btn_save": "Salva Preferenze",
     "btn_close": "Chiudi",
     "admin": {

@@ -2,7 +2,8 @@
  * GDPR Consent Manager
  * Handles cookie consent, Google Consent Mode V2, and UI triggers.
  *
- * Settings come from window.MadnessGDPR (written by banner.php or by embed.js),
+ * Settings come from window.MadnessGDPR (written by banner.php or by embed.js;
+ * with embed.js the page may set floating_button, lang, privacy_url and theme: 'host'),
  * texts from window.gdprTranslations, the module URL from window.GDPR_ROOT.
  *
  * Public API (window.ConsentManager):
@@ -417,9 +418,11 @@ class ConsentManager {
         return (window.MadnessGDPR && window.MadnessGDPR.default_lang) || available[0] || 'en';
     }
 
-    // CSS variables from the settings (colours of the admin panel)
+    // CSS variables from the settings (colours of the admin panel).
+    // With theme: 'host' the page styles the module itself (see the contract in cookie_style.css).
     applyStyle() {
         const s = this.config.style;
+        if (this.config.theme === 'host') return;
         if (!s || document.getElementById('gdpr-style-vars')) return;
         const safe = (v) => (typeof v === 'string' && /^[#(),.\s\w]+$/.test(v)) ? v : '';
         const vars = {
@@ -442,6 +445,7 @@ class ConsentManager {
         const brand = this.config.branding ? '<div class="gdpr-system-info"></div>' : '';
         const wrap = document.createElement('div');
         wrap.id = 'gdpr-root';
+        if (this.config.theme === 'host') wrap.className = 'gdpr-theme-host';
         wrap.innerHTML = `
 <div id="gdpr-banner" class="gdpr-banner" role="dialog" aria-labelledby="gdpr-title">
     <button type="button" id="btn-close-banner" class="gdpr-banner-close" aria-label="Close">&times;</button>

@@ -1,5 +1,20 @@
 /* Variable Inheritance from style.css */
 /* Uses: --bg-card, --text-primary, --text-secondary, --accent-orange, --accent-turquoise, --card-shadow, --font-body, --font-heading */
+
+/*
+ * Theming contract (stable from v1.4.2). Set these on #gdpr-root (the wrapper of banner, button and
+ * preferences window) to restyle the module; with embed.js use theme: 'host' so the site colours are
+ * not applied. Every variable is optional: the default is the current look.
+ *   Colours:  --gdpr-primary (titles), --gdpr-text, --gdpr-secondary (minor text), --gdpr-accent (switches, focus),
+ *             --gdpr-link (links in the texts, default: text colour),
+ *             --gdpr-bg (banner), --gdpr-modal-bg, --gdpr-modal-text, --gdpr-overlay, --gdpr-category-bg, --gdpr-border,
+ *             --gdpr-btn-bg, --gdpr-btn-text, --gdpr-btn-border, --gdpr-switch-off
+ *   Type:     --gdpr-font, --gdpr-font-heading, --gdpr-font-button, --gdpr-title-transform, --gdpr-button-transform
+ *   Shape:    --gdpr-radius, --gdpr-button-radius, --gdpr-shadow, --gdpr-backdrop
+ * Stable selectors: #gdpr-root, .gdpr-banner, .gdpr-banner-close, .gdpr-text, .gdpr-actions, .gdpr-btn,
+ *   .gdpr-btn-accept, .gdpr-btn-reject, .gdpr-btn-customize, .gdpr-floating-btn, .gdpr-modal-overlay,
+ *   .gdpr-modal, .gdpr-modal-close, .gdpr-category, .gdpr-switch, .gdpr-slider, .gdpr-system-info.
+ */
 :root {
     --gdpr-primary: var(--accent-orange, #f09100);
     --gdpr-secondary: var(--text-secondary, #cccccc);
@@ -20,13 +35,13 @@
     color: var(--gdpr-text);
     padding: 18px;
     /* Reduced padding */
-    border-radius: 12px;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+    border-radius: var(--gdpr-radius, 12px);
+    box-shadow: var(--gdpr-shadow, 0 10px 40px rgba(0, 0, 0, 0.5));
     z-index: 10001;
     display: none;
-    font-family: var(--font-body, 'Inter', sans-serif);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(10px);
+    font-family: var(--gdpr-font, var(--font-body, 'Inter', sans-serif));
+    border: 1px solid var(--gdpr-border, rgba(255, 255, 255, 0.1));
+    backdrop-filter: var(--gdpr-backdrop, blur(10px));
     margin: 0;
     animation: gdpr-slide-in 0.5s ease-out;
 }
@@ -51,7 +66,7 @@
     width: 32px;
     height: 32px;
     padding: 0;
-    border: 1px solid rgba(255, 255, 255, 0.25);
+    border: 1px solid var(--gdpr-border, rgba(255, 255, 255, 0.25));
     border-radius: 50%;
     background: transparent;
     color: var(--gdpr-text);
@@ -62,8 +77,8 @@
 
 .gdpr-banner-close:hover,
 .gdpr-banner-close:focus-visible {
-    background: rgba(255, 255, 255, 0.12);
-    outline: 2px solid var(--gdpr-primary);
+    background: var(--gdpr-category-bg, rgba(255, 255, 255, 0.12));
+    outline: 2px solid var(--gdpr-accent, var(--gdpr-primary));
     outline-offset: 1px;
 }
 
@@ -93,13 +108,13 @@
 }
 
 .gdpr-text h3 {
-    font-family: var(--font-heading, 'Oswald', sans-serif);
+    font-family: var(--gdpr-font-heading, var(--font-heading, 'Oswald', sans-serif));
     color: var(--gdpr-primary);
     margin-bottom: 5px;
     /* Reduced margin */
     font-size: 1rem;
     /* Slightly smaller */
-    text-transform: uppercase;
+    text-transform: var(--gdpr-title-transform, uppercase);
 }
 
 .gdpr-text p {
@@ -107,6 +122,13 @@
     /* Slightly smaller */
     color: var(--gdpr-text);
     line-height: 1.4;
+}
+
+/* Links in the texts: !important wins over inline colours left in older configured texts */
+.gdpr-text a,
+.gdpr-cat-info a {
+    color: var(--gdpr-link, inherit) !important;
+    text-decoration: underline;
 }
 
 .gdpr-actions {
@@ -125,22 +147,22 @@
 .gdpr-btn {
     padding: 8px 16px;
     /* Smaller buttons */
-    border-radius: 4px;
+    border-radius: var(--gdpr-button-radius, 4px);
     cursor: pointer;
     font-weight: 600;
     font-size: 0.85rem;
     /* Smaller font */
     transition: all 0.2s;
     border: none;
-    font-family: var(--font-ui, sans-serif);
-    text-transform: uppercase;
+    font-family: var(--gdpr-font-button, var(--font-ui, sans-serif));
+    text-transform: var(--gdpr-button-transform, uppercase);
 }
 
 .gdpr-btn-accept,
 .gdpr-btn-reject {
-    background: linear-gradient(45deg, var(--gdpr-btn-accept-1), var(--gdpr-btn-accept-2));
-    color: white;
-    border: none;
+    background: var(--gdpr-btn-bg, linear-gradient(45deg, var(--gdpr-btn-accept-1), var(--gdpr-btn-accept-2)));
+    color: var(--gdpr-btn-text, white);
+    border: var(--gdpr-btn-border, none);
 }
 
 .gdpr-btn-accept:hover,
@@ -165,8 +187,8 @@
     height: 40px;
     border-radius: 50%;
     background: var(--gdpr-bg);
-    border: 1px solid var(--gdpr-primary);
-    color: white;
+    border: 1px solid var(--gdpr-accent, var(--gdpr-primary));
+    color: var(--gdpr-text, white);
     font-size: 20px;
     cursor: pointer;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
@@ -192,7 +214,7 @@
     width: 100%;
     height: 100%;
     height: 100%;
-    background: rgba(0, 0, 0, 0.85);
+    background: var(--gdpr-overlay, rgba(0, 0, 0, 0.85));
     z-index: 10002;
     /* Topmost layer */
     display: none;
@@ -202,26 +224,29 @@
 }
 
 .gdpr-modal {
-    background: var(--bg-card, #1e1e1e);
+    background: var(--gdpr-modal-bg, var(--bg-card, #1e1e1e));
+    color: var(--gdpr-modal-text, inherit);
+    font-family: var(--gdpr-font, inherit);
     width: 100%;
     max-width: 600px;
-    border-radius: 12px;
+    border-radius: var(--gdpr-radius, 12px);
     padding: 30px;
     max-height: 90vh;
     overflow-y: auto;
     position: relative;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: var(--gdpr-shadow, 0 10px 40px rgba(0, 0, 0, 0.5));
+    border: 1px solid var(--gdpr-border, rgba(255, 255, 255, 0.1));
 }
 
 .gdpr-modal-header {
     margin-bottom: 20px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid var(--gdpr-border, rgba(255, 255, 255, 0.1));
     padding-bottom: 15px;
 }
 
 .gdpr-modal-header h2 {
     color: var(--gdpr-primary);
+    font-family: var(--gdpr-font-heading, inherit);
 }
 
 .gdpr-modal-close {
@@ -239,15 +264,15 @@
 }
 
 .gdpr-modal-close:focus-visible {
-    outline: 2px solid var(--gdpr-primary);
+    outline: 2px solid var(--gdpr-accent, var(--gdpr-primary));
     outline-offset: 2px;
 }
 
 .gdpr-category {
     margin-bottom: 20px;
-    background: rgba(255, 255, 255, 0.03);
+    background: var(--gdpr-category-bg, rgba(255, 255, 255, 0.03));
     padding: 15px;
-    border-radius: 8px;
+    border-radius: calc(var(--gdpr-radius, 12px) - 4px);
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
@@ -286,7 +311,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: #555;
+    background-color: var(--gdpr-switch-off, #555);
     transition: .4s;
     border-radius: 34px;
 }
@@ -324,7 +349,7 @@ input:checked+.gdpr-slider:before {
     align-items: center;
     margin-top: 20px;
     gap: 10px;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 1px solid var(--gdpr-border, rgba(255, 255, 255, 0.1));
     padding-top: 20px;
 }
 

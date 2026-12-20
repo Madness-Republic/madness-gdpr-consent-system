@@ -8,13 +8,15 @@
  *     function gtag(){dataLayer.push(arguments);}
  *     gtag('consent', 'default', {ad_storage: 'denied', ad_user_data: 'denied',
  *       ad_personalization: 'denied', analytics_storage: 'denied', wait_for_update: 500});
- *     window.MadnessGDPR = { floating_button: false, lang: 'it', privacy_url: 'https://app.example.com/privacy' };
+ *     window.MadnessGDPR = { floating_button: false, lang: 'it', privacy_url: '/privacy', theme: 'host' };
  *   </script>
  *   <script src="https://www.example.com/gdpr/assets/js/embed.js" async></script>
  *
  * The module URL is taken from this script's src. Google IDs, cookie duration and domain,
  * policy version and texts come from the site (embed_config.php); the page may only set
- * floating_button, lang and privacy_url. Open the preferences from a link with
+ * floating_button, lang, privacy_url and theme ('host': the site colours are not applied and the
+ * page styles the module with the CSS variables listed in cookie_style.css, set on #gdpr-root).
+ * Open the preferences from a link with
  * window.ConsentManager.openPreferences(); listen to 'gdpr-ready' and 'gdpr-consent-updated'.
  */
 (function () {
@@ -28,7 +30,7 @@
     }
     var root = me.src.replace(/assets\/js\/embed\.js(\?.*)?$/, '');
     var pageOptions = window.MadnessGDPR || {};
-    var allowed = ['floating_button', 'lang', 'privacy_url'];
+    var allowed = ['floating_button', 'lang', 'privacy_url', 'theme'];
 
     fetch(root + 'embed_config.php', { credentials: 'omit' })
         .then(function (r) {

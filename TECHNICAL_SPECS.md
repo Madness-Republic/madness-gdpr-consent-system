@@ -29,7 +29,7 @@ This ensures compliance with the **Digital Markets Act (DMA)** and guarantees th
 - **Withdrawal:** when a category is denied or withdrawn, the Google cookies already written for it (`_ga`, `_ga_*`, `_gid`, `_gat*` for Analytics; `_gcl_*`, `madness_gclid` for Marketing) are deleted.
 - **Policy version:** when `$gdpr_policy_date` (YYYY-MM-DD) is set in `config.php`, it is shown as the policy date, stored in the consent cookie and in the log, and the banner is shown again when it changes. Saving a changed policy text from the dashboard updates it automatically. Without it, the policy shows the template's last modification date and choices are not versioned.
 
-- **Apps and subdomains:** `assets/js/embed.js` gives apps the same banner without PHP. With `$gdpr_cookie_domain` the consent cookie is shared by all subdomains (one choice for site and app, under the same controller); the banner states it. Cross-origin calls (`embed_config.php`, `log_consent.php`) are accepted only from `$gdpr_allowed_origins`.
+- **Apps and subdomains:** `assets/js/embed.js` gives apps the same banner without PHP. With `$gdpr_cookie_domain` the consent cookie is shared by all subdomains (one choice for site and app, under the same controller); the banner states it. Cross-origin calls (`embed_config.php`, `log_consent.php`) are accepted only from `$gdpr_allowed_origins`. With `theme: 'host'` an app styles the module through the `--gdpr-*` CSS variables listed in `assets/css/cookie_style.css`; the admin colours then apply only to the site.
 - **Floating button:** can be disabled (`floating_button: false`) only if the page offers a permanent "Cookie preferences" link calling `ConsentManager.openPreferences()`, so the choice can always be changed.
 
 ## 4. Proof of Consent Logging
