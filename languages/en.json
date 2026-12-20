@@ -3,6 +3,7 @@
     "banner_title": "We take your Privacy seriously",
     "banner_text": "We use cookies to improve your experience, analyze traffic, and personalize content. Read our <a href='{{privacy_url}}' style='color: #fff; text-decoration: underline;'>Cookie Policy</a>. You can accept all, reject all, or manage your preferences.",
     "banner_close_note": "Closing this banner with the X keeps only technical cookies.",
+    "banner_scope_note": "Your choice applies to all {{domain}} websites.",
     "btn_close_banner": "Close without accepting",
     "btn_accept": "Accept All",
     "btn_reject": "Only Necessary",

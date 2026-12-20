@@ -1,6 +1,16 @@
 /**
  * GDPR Consent Manager
  * Handles cookie consent, Google Consent Mode V2, and UI triggers.
+ *
+ * Settings come from window.MadnessGDPR (written by banner.php or by embed.js),
+ * texts from window.gdprTranslations, the module URL from window.GDPR_ROOT.
+ *
+ * Public API (window.ConsentManager):
+ *   openPreferences()      opens the preferences window
+ *   getConsent()           {necessary, analytics, marketing, consent_id, policy_version, ...} or null
+ *   hasConsent(category)   true if the visitor chose (no category) or granted that category
+ *   acceptAll(), rejectAll()
+ * Events on window: 'gdpr-ready' (once, when the UI is set up), 'gdpr-consent-updated' (detail: preferences).
  */
 class ConsentManager {
     constructor() {
@@ -12,8 +22,10 @@ class ConsentManager {
         };
 
         this.cookieName = 'madness_gdpr_consent';
-        this.cookieDuration = this.config.cookie_duration; // days
+        this.cookieDuration = this.config.cookie_duration || 180; // days
         this.policyVersion = this.config.policy_version || '';
+        this.cookieDomain = this.applicableCookieDomain(this.config.cookie_domain);
+        this.showFloatingButton = this.config.floating_button !== false;
         this.configuredTags = {};
         this.consent = this.getStoredConsent();
 
@@ -23,14 +35,17 @@ class ConsentManager {
             this.consent = null;
         }
 
+        // Shared consent across subdomains: move a host-only cookie to the common domain once
+        if (this.consent && this.cookieDomain && this.consent.cookie_domain !== this.cookieDomain) {
+            this.migrateCookieDomain();
+        }
+
         // ONLY initialize Google Consent Mode if consent already exists
         // This satisfies strict "Prior Consent" scanners (Basic Consent Mode)
         if (this.consent) {
             this.initGoogleConsentMode();
-            // FIX: For returning visitors, gtag is already defined by the host page so
-            // initGoogleConsentMode() returns early without calling updateGCM().
-            // We must explicitly restore the consent state here to avoid ad_storage
-            // remaining 'denied' for users who had previously accepted cookies.
+            // For returning visitors gtag may already be defined by the host page, so
+            // initGoogleConsentMode() returns early: restore the consent state explicitly.
             this.updateGCM(this.consent);
             this.activateScripts(this.consent);
         }
@@ -43,6 +58,13 @@ class ConsentManager {
         return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c =>
             (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)
         );
+    }
+
+    // Cookie domain from the settings, only if the current host belongs to it (e.g. '.example.com')
+    applicableCookieDomain(domain) {
+        if (!domain) return '';
+        const d = domain.charAt(0) === '.' ? domain : '.' + domain;
+        return ('.' + window.location.hostname).slice(-d.length) === d ? d : '';
     }
 
     // Initialize Google Consent Mode Defaults
@@ -153,6 +175,11 @@ class ConsentManager {
         return !!this.consent[category];
     }
 
+    // Copy of the current choice, or null
+    getConsent() {
+        return this.consent ? JSON.parse(JSON.stringify(this.consent)) : null;
+    }
+
     getStoredConsent() {
         const nameEQ = this.cookieName + "=";
         const ca = document.cookie.split(';');
@@ -170,6 +197,26 @@ class ConsentManager {
         return null; // No consent found
     }
 
+    writeConsentCookie(expiresAt) {
+        const json = encodeURIComponent(JSON.stringify(this.consent));
+        const domain = this.cookieDomain ? '; domain=' + this.cookieDomain : '';
+        document.cookie = this.cookieName + "=" + json + "; expires=" + new Date(expiresAt).toUTCString() +
+            "; path=/" + domain + "; SameSite=Lax; Secure";
+    }
+
+    // Rewrite the stored choice on the common domain (same expiry) and drop the host-only copy
+    migrateCookieDomain() {
+        const duration = this.cookieDuration * 24 * 60 * 60 * 1000;
+        const expiresAt = this.consent.saved_at ? this.consent.saved_at + duration : Date.now() + duration;
+        if (expiresAt <= Date.now()) {
+            this.consent = null;
+        } else {
+            this.consent.cookie_domain = this.cookieDomain;
+            this.writeConsentCookie(expiresAt);
+        }
+        document.cookie = this.cookieName + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+    }
+
     // Save consent to cookie and update GCM
     saveConsent(preferences) {
         const previousId = this.consent && this.consent.consent_id;
@@ -184,15 +231,12 @@ class ConsentManager {
         if (this.policyVersion) {
             this.consent.policy_version = this.policyVersion;
         }
+        this.consent.saved_at = Date.now();
+        if (this.cookieDomain) {
+            this.consent.cookie_domain = this.cookieDomain;
+        }
 
-        const json = encodeURIComponent(JSON.stringify(this.consent));
-
-        let expires = "";
-        const date = new Date();
-        date.setTime(date.getTime() + (this.cookieDuration * 24 * 60 * 60 * 1000));
-        expires = "; expires=" + date.toUTCString();
-
-        document.cookie = this.cookieName + "=" + json + expires + "; path=/; SameSite=Lax; Secure";
+        this.writeConsentCookie(this.consent.saved_at + this.cookieDuration * 24 * 60 * 60 * 1000);
 
         // Ensure GCM is initialized before update
         this.initGoogleConsentMode();
@@ -208,15 +252,15 @@ class ConsentManager {
         window.dispatchEvent(new CustomEvent('gdpr-consent-updated', { detail: preferences }));
     }
 
-    // Send Log to Server
+    // Send Log to Server (the server records which site it comes from)
     sendConsentLog(prefs) {
-        fetch(window.GDPR_ROOT + 'log_consent.php', {
+        fetch((window.GDPR_ROOT || '/gdpr/') + 'log_consent.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 consent_id: prefs.consent_id,
                 preferences: prefs
-              })
+            })
         }).catch(err => console.error("GDPR Log Error:", err));
     }
 
@@ -289,13 +333,16 @@ class ConsentManager {
     }
 
     // UI Helpers
+    setFloatingButton(visible) {
+        const floatBtn = document.getElementById('gdpr-floating-btn');
+        if (floatBtn) floatBtn.style.display = (visible && this.showFloatingButton) ? 'flex' : 'none';
+    }
+
     showBanner() {
         const banner = document.getElementById('gdpr-banner');
         if (banner) banner.style.display = 'block';
-
         // Hide floating button when banner is open
-        const floatBtn = document.getElementById('gdpr-floating-btn');
-        if (floatBtn) floatBtn.style.display = 'none';
+        this.setFloatingButton(false);
     }
 
     hideBanner() {
@@ -306,18 +353,36 @@ class ConsentManager {
         const modal = document.getElementById('gdpr-modal-overlay');
         if (modal) modal.style.display = 'none';
 
-        // Show floating button
-        const floatBtn = document.getElementById('gdpr-floating-btn');
-        if (floatBtn) floatBtn.style.display = 'flex';
+        this.setFloatingButton(true);
+    }
+
+    // Opens the preferences window (for "Cookie preferences" links of the host page)
+    openPreferences() {
+        const modal = document.getElementById('gdpr-modal-overlay');
+        if (!modal) return;
+        this.syncUI();
+        modal.style.display = 'flex';
+        this.setFloatingButton(false);
+    }
+
+    closePreferences() {
+        const modal = document.getElementById('gdpr-modal-overlay');
+        if (modal) modal.style.display = 'none';
+        if (this.hasConsent()) this.setFloatingButton(true);
     }
 
     detectLanguage() {
+        const available = window.gdprTranslations ? Object.keys(window.gdprTranslations) : [];
+
+        // 0. Language forced by the host page (embed option `lang`)
+        if (this.config.lang && available.includes(this.config.lang)) return this.config.lang;
+
         // 1. Check local override (site-wide key or gdpr specific)
-        const stored = localStorage.getItem('mr_lang') || localStorage.getItem('gdpr_lang');
-        if (stored) return stored;
+        let stored = null;
+        try { stored = localStorage.getItem('mr_lang') || localStorage.getItem('gdpr_lang'); } catch (e) { /* storage unavailable */ }
+        if (stored && (available.length === 0 || available.includes(stored))) return stored;
 
         // 2. Prepare available languages
-        const available = window.gdprTranslations ? Object.keys(window.gdprTranslations) : [];
         if (available.length === 0) return 'en'; // Extreme fallback
 
         // 3. Detect browser language
@@ -332,31 +397,134 @@ class ConsentManager {
         return (window.MadnessGDPR && window.MadnessGDPR.default_lang) || available[0] || 'en';
     }
 
+    // CSS variables from the settings (colours of the admin panel)
+    applyStyle() {
+        const s = this.config.style;
+        if (!s || document.getElementById('gdpr-style-vars')) return;
+        const safe = (v) => (typeof v === 'string' && /^[#(),.\s\w]+$/.test(v)) ? v : '';
+        const vars = {
+            '--gdpr-primary': safe(s.primary),
+            '--gdpr-btn-accept-1': safe(s.accept_1),
+            '--gdpr-btn-accept-2': safe(s.accept_2),
+            '--gdpr-secondary': safe(s.secondary),
+            '--gdpr-bg': safe(s.bg),
+            '--gdpr-text': safe(s.text)
+        };
+        const style = document.createElement('style');
+        style.id = 'gdpr-style-vars';
+        style.textContent = ':root{' + Object.keys(vars).filter(k => vars[k]).map(k => k + ':' + vars[k]).join(';') + '}';
+        document.head.appendChild(style);
+    }
+
+    // Banner, floating button and preferences window (created once, if the page has none)
+    ensureMarkup() {
+        if (document.getElementById('gdpr-banner')) return;
+        const brand = this.config.branding ? '<div class="gdpr-system-info"></div>' : '';
+        const wrap = document.createElement('div');
+        wrap.id = 'gdpr-root';
+        wrap.innerHTML = `
+<div id="gdpr-banner" class="gdpr-banner" role="dialog" aria-labelledby="gdpr-title">
+    <button type="button" id="btn-close-banner" class="gdpr-banner-close" aria-label="Close">&times;</button>
+    <div class="gdpr-content">
+        <div class="gdpr-text">
+            <h3 id="gdpr-title">Privacy</h3>
+            <p id="gdpr-text">This website uses cookies.</p>
+            <p id="gdpr-close-note" class="gdpr-close-note"></p>
+            <p id="gdpr-scope-note" class="gdpr-close-note" hidden></p>
+        </div>
+        <div class="gdpr-actions">
+            <button type="button" id="btn-accept" class="gdpr-btn gdpr-btn-accept">Accept</button>
+            <button type="button" id="btn-reject" class="gdpr-btn gdpr-btn-reject">Reject</button>
+            <button type="button" id="btn-customize" class="gdpr-btn gdpr-btn-customize">Customize</button>
+        </div>
+        ${brand}
+    </div>
+</div>
+<button type="button" id="gdpr-floating-btn" class="gdpr-floating-btn" title="Cookie Preferences" style="display:none">🍪</button>
+<div id="gdpr-modal-overlay" class="gdpr-modal-overlay">
+    <div class="gdpr-modal" role="dialog" aria-labelledby="modal-title">
+        <button type="button" id="close-modal" class="gdpr-modal-close" aria-label="Close">&times;</button>
+        <div class="gdpr-modal-header">
+            <h2 id="modal-title">Cookie Preferences</h2>
+            <p id="modal-intro">Manage your settings.</p>
+        </div>
+        <div class="gdpr-modal-body">
+            <div class="gdpr-category">
+                <div class="gdpr-cat-info">
+                    <h4 id="cat-necessary">Strictly Necessary</h4>
+                    <p id="desc-necessary">Essential for the website to function.</p>
+                </div>
+                <label class="gdpr-switch">
+                    <input type="checkbox" checked disabled>
+                    <span class="gdpr-slider"></span>
+                </label>
+            </div>
+            <div class="gdpr-category">
+                <div class="gdpr-cat-info">
+                    <h4 id="cat-analytics">Analytics</h4>
+                    <p id="desc-analytics">Anonymous usage statistics.</p>
+                </div>
+                <label class="gdpr-switch">
+                    <input type="checkbox" id="chk-analytics">
+                    <span class="gdpr-slider"></span>
+                </label>
+            </div>
+            <div class="gdpr-category">
+                <div class="gdpr-cat-info">
+                    <h4 id="cat-marketing">Marketing</h4>
+                    <p id="desc-marketing">Targeted advertising.</p>
+                </div>
+                <label class="gdpr-switch">
+                    <input type="checkbox" id="chk-marketing">
+                    <span class="gdpr-slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="gdpr-modal-footer">
+            <div style="font-size: 0.8rem;">
+                <a id="gdpr-modal-privacy" href="#" style="color: var(--gdpr-secondary); text-decoration: underline;">Privacy Policy</a>
+            </div>
+            ${brand}
+            <button type="button" id="btn-save-prefs" class="gdpr-btn gdpr-btn-accept">Save Preferences</button>
+        </div>
+    </div>
+</div>`;
+        document.body.appendChild(wrap);
+        wrap.querySelectorAll('.gdpr-system-info').forEach(el => { el.textContent = this.config.branding; });
+        const privacyLink = document.getElementById('gdpr-modal-privacy');
+        if (privacyLink) privacyLink.href = this.config.privacy_url || 'privacy.php';
+    }
+
     setLanguage(lang) {
         this.currentLang = lang;
+        this.renderTexts();
+    }
 
-        // Re-render Texts
+    // Texts of the current language, with the custom texts of the admin panel
+    renderTexts() {
         if (!window.gdprTranslations) return;
-        const t = window.gdprTranslations[lang] || window.gdprTranslations['en'];
+        const lang = this.currentLang;
+        const t = Object.assign({}, window.gdprTranslations[lang] || window.gdprTranslations['en'] || {});
 
         // Merge Custom Texts from Config (Override only if not empty)
-        const custom = window.MadnessGDPR && window.MadnessGDPR.texts ? window.MadnessGDPR.texts[lang] : null;
+        const custom = this.config.texts ? this.config.texts[lang] : null;
         if (custom) {
             if (custom.title && custom.title.trim() !== '') t.banner_title = custom.title;
             if (custom.description && custom.description.trim() !== '') t.banner_text = custom.description;
         }
 
-        // Apply dynamic placeholders (e.g. {{privacy_url}})
+        // Apply dynamic placeholders (e.g. {{privacy_url}}, {{domain}})
         const privacy_url = this.config.privacy_url || 'privacy.php';
+        const domain = this.cookieDomain ? this.cookieDomain.replace(/^\./, '') : window.location.hostname;
         const replacePlaceholders = (str) => {
             if (typeof str !== 'string') return str;
-            return str.replace(/{{privacy_url}}/g, privacy_url);
+            return str.replace(/{{privacy_url}}/g, privacy_url).replace(/{{domain}}/g, domain);
         };
 
         // Helper to set text
         const setText = (id, text, isHtml = false) => {
             const el = document.getElementById(id);
-            if (el) {
+            if (el && typeof text === 'string') {
                 if (isHtml) el.innerHTML = text;
                 else el.textContent = text;
             }
@@ -365,15 +533,24 @@ class ConsentManager {
         // Banner Texts
         setText('gdpr-title', replacePlaceholders(t.banner_title));
         setText('gdpr-text', replacePlaceholders(t.banner_text), true);
+        setText('gdpr-close-note', t.banner_close_note);
         setText('btn-accept', t.btn_accept);
         setText('btn-reject', t.btn_reject);
         setText('btn-customize', t.btn_customize);
-        setText('gdpr-close-note', t.banner_close_note);
+
+        const scopeNote = document.getElementById('gdpr-scope-note');
+        if (scopeNote) {
+            scopeNote.hidden = !(this.cookieDomain && t.banner_scope_note);
+            if (!scopeNote.hidden) scopeNote.textContent = replacePlaceholders(t.banner_scope_note);
+        }
+
         const closeBannerBtn = document.getElementById('btn-close-banner');
         if (closeBannerBtn && t.btn_close_banner) {
             closeBannerBtn.setAttribute('aria-label', t.btn_close_banner);
             closeBannerBtn.setAttribute('title', t.btn_close_banner);
         }
+        const floatBtn = document.getElementById('gdpr-floating-btn');
+        if (floatBtn && t.modal_title) floatBtn.setAttribute('title', t.modal_title);
 
         // Modal Texts
         setText('modal-title', replacePlaceholders(t.modal_title));
@@ -385,127 +562,65 @@ class ConsentManager {
         setText('cat-marketing', t.cat_marketing);
         setText('desc-marketing', t.desc_marketing);
         setText('btn-save-prefs', t.btn_save);
-    }
-}
-
-// Global Instance
-window.ConsentManager = new ConsentManager();
-
-// Init Logic when DOM Ready
-document.addEventListener('DOMContentLoaded', () => {
-    // Inject Text based on Language
-    const lang = window.ConsentManager.currentLang; // 'it', 'en', 'es'
-    if (!window.gdprTranslations) {
-        console.error("GDPR Translations not loaded!");
-        return;
-    }
-    const t = window.gdprTranslations[lang] || window.gdprTranslations['en'];
-
-    // Merge Custom Texts from Config
-    const custom = window.MadnessGDPR && window.MadnessGDPR.texts ? window.MadnessGDPR.texts[lang] : null;
-    if (custom) {
-        if (custom.title) t.banner_title = custom.title;
-        if (custom.description) t.banner_text = custom.description;
+        const closeModalBtn = document.getElementById('close-modal');
+        if (closeModalBtn && t.btn_close) closeModalBtn.setAttribute('aria-label', t.btn_close);
     }
 
-    // Apply dynamic placeholders
-    const privacy_url = window.ConsentManager.config.privacy_url || 'privacy.php';
-    const replacePlaceholders = (str) => {
-        if (typeof str !== 'string') return str;
-        return str.replace(/{{privacy_url}}/g, privacy_url);
-    };
+    // Builds the UI, binds the buttons, shows the banner or the floating button
+    start() {
+        if (this.started) return;
+        this.started = true;
 
-    // Helper to set text
-    const setText = (id, text, isHtml = false) => {
-        const el = document.getElementById(id);
-        if (el) {
-            if (isHtml) el.innerHTML = text;
-            else el.textContent = text;
+        if (!window.gdprTranslations) {
+            console.error("GDPR Translations not loaded!");
+            return;
         }
-    };
 
-    // Banner Texts
-    setText('gdpr-title', replacePlaceholders(t.banner_title));
-    setText('gdpr-text', replacePlaceholders(t.banner_text), true); // Allow HTML for link
-    setText('btn-accept', t.btn_accept);
-    setText('btn-reject', t.btn_reject);
-    setText('btn-customize', t.btn_customize); // Link or button
-    setText('gdpr-close-note', t.banner_close_note);
-    const closeBannerBtn = document.getElementById('btn-close-banner');
-    if (closeBannerBtn && t.btn_close_banner) {
-        closeBannerBtn.setAttribute('aria-label', t.btn_close_banner);
-        closeBannerBtn.setAttribute('title', t.btn_close_banner);
-    }
+        this.applyStyle();
+        this.ensureMarkup();
+        this.renderTexts();
 
-    // Modal Texts
-    setText('modal-title', replacePlaceholders(t.modal_title));
-    setText('modal-intro', replacePlaceholders(t.modal_intro), true); // HTML for link
-    setText('cat-necessary', t.cat_necessary);
-    setText('desc-necessary', t.desc_necessary);
-    setText('cat-analytics', t.cat_analytics);
-    setText('desc-analytics', t.desc_analytics);
-    setText('cat-marketing', t.cat_marketing);
-    setText('desc-marketing', t.desc_marketing);
-    setText('btn-save-prefs', t.btn_save);
+        const on = (id, fn) => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('click', fn);
+        };
 
-    // Event Listeners
-    document.getElementById('btn-accept').addEventListener('click', () => window.ConsentManager.acceptAll());
-    document.getElementById('btn-reject').addEventListener('click', () => window.ConsentManager.rejectAll());
-    // X: closes the banner keeping the default (no non-technical cookies), recorded like a rejection
-    if (closeBannerBtn) closeBannerBtn.addEventListener('click', () => window.ConsentManager.rejectAll());
-
-    // Customize / Modal
-    const modal = document.getElementById('gdpr-modal-overlay');
-    const openModalBtn = document.getElementById('btn-customize');
-    const floatBtn = document.getElementById('gdpr-floating-btn');
-    const closeModalBtn = document.getElementById('close-modal');
-    const savePrefsBtn = document.getElementById('btn-save-prefs');
-
-    if (openModalBtn) {
-        openModalBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            window.ConsentManager.syncUI(); // Sync before showing
-            modal.style.display = 'flex';
-            if (floatBtn) floatBtn.style.display = 'none';
-        });
-    }
-
-    if (floatBtn) {
-        floatBtn.addEventListener('click', () => {
-            window.ConsentManager.syncUI(); // Sync before showing
-            modal.style.display = 'flex';
-            floatBtn.style.display = 'none';
-        });
-    }
-
-    if (closeModalBtn) {
-        closeModalBtn.addEventListener('click', () => {
-            modal.style.display = 'none';
-            // If consent exists, show floating button again
-            if (window.ConsentManager.hasConsent()) {
-                floatBtn.style.display = 'flex';
-            }
-        });
-    }
-
-    if (savePrefsBtn) {
-        savePrefsBtn.addEventListener('click', () => {
+        on('btn-accept', () => this.acceptAll());
+        on('btn-reject', () => this.rejectAll());
+        // X: closes the banner keeping the default (no non-technical cookies), recorded like a rejection
+        on('btn-close-banner', () => this.rejectAll());
+        on('btn-customize', (e) => { e.preventDefault(); this.openPreferences(); });
+        on('gdpr-floating-btn', () => this.openPreferences());
+        on('close-modal', () => this.closePreferences());
+        on('btn-save-prefs', () => {
             const analytics = document.getElementById('chk-analytics').checked;
             const marketing = document.getElementById('chk-marketing').checked;
-
-            window.ConsentManager.saveConsent({
+            this.saveConsent({
                 necessary: true,
                 analytics: analytics,
                 marketing: marketing
             });
         });
-    }
 
-    // Show banner if no consent, otherwise show floating button
-    if (!window.ConsentManager.hasConsent()) {
-        window.ConsentManager.showBanner();
-    } else {
-        const floatBtn = document.getElementById('gdpr-floating-btn');
-        if (floatBtn) floatBtn.style.display = 'flex';
+        // Show banner if no consent, otherwise show floating button
+        if (!this.hasConsent()) {
+            this.showBanner();
+        } else {
+            this.setFloatingButton(true);
+        }
+
+        window.dispatchEvent(new CustomEvent('gdpr-ready', { detail: this.getConsent() }));
     }
-});
+}
+
+// Global Instance
+if (!window.ConsentManager) {
+    window.ConsentManager = new ConsentManager();
+}
+
+// Init when the DOM is ready (or now, if the script is loaded after it, as with embed.js)
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => window.ConsentManager.start());
+} else {
+    window.ConsentManager.start();
+}

@@ -191,6 +191,8 @@ if (!isset($gdpr_default_lang)) $gdpr_default_lang = 'it';
 if (!isset($gdpr_privacy_url)) $gdpr_privacy_url = 'privacy.php';
 if (!isset($gdpr_enable_branding)) $gdpr_enable_branding = true;
 if (!isset($gdpr_policy_date)) $gdpr_policy_date = '';
+if (!isset($gdpr_cookie_domain)) $gdpr_cookie_domain = '';
+if (!isset($gdpr_allowed_origins) || !is_array($gdpr_allowed_origins)) $gdpr_allowed_origins = [];
 
 // Default Colors
 if (!isset($gdpr_col_primary)) $gdpr_col_primary = '#f09100';
@@ -287,6 +289,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
     $config_content .= "\$gdpr_default_lang = " . var_export($d_lang, true) . ";\n";
     $config_content .= "\$gdpr_privacy_url = " . var_export($p_url, true) . ";\n";
     $config_content .= "\$gdpr_policy_date = " . var_export((string) $gdpr_policy_date, true) . "; // YYYY-MM-DD: date shown in the policy; changing it asks consent again\n";
+    $config_content .= "\$gdpr_cookie_domain = " . var_export((string) $gdpr_cookie_domain, true) . "; // e.g. '.example.com': one consent for all subdomains\n";
+    $config_content .= "\$gdpr_allowed_origins = " . var_export(array_values($gdpr_allowed_origins), true) . "; // sites allowed to use embed.js (CORS)\n";
     $config_content .= "\$gdpr_enable_branding = " . var_export($en_branding, true) . "; // Show 'Madness' Branding\n";
 
     $config_content .= "\$gdpr_enabled_languages = " . var_export($enabled_langs, true) . ";\n\n";

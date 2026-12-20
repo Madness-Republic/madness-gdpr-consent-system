@@ -1,5 +1,5 @@
 # Madness GDPR Consent System
-![Version](https://img.shields.io/badge/version-1.3.5-orange.svg)
+![Version](https://img.shields.io/badge/version-1.4.0-orange.svg)
 ![Last Update](https://img.shields.io/github/last-commit/Madness-Republic/madness-gdpr-consent-system)
 
 Lightweight, dependency-free, and modular GDPR Cookie Consent system with multi-language support, Admin Panel, and Proof of Consent.
@@ -67,6 +67,26 @@ For scripts that don't support Consent Mode (like Facebook Pixel), modify the ta
 </script>
 ```
 
+### App Integration (embed.js)
+For apps that cannot include `banner.php` (e.g. a Next.js app on a subdomain):
+
+1. In the site's `gdpr/config.php` set `$gdpr_allowed_origins = ['https://app.example.com'];` and, for one consent across subdomains, `$gdpr_cookie_domain = '.example.com';`.
+2. In the app, before any Google tag:
+```html
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('consent', 'default', {ad_storage: 'denied', ad_user_data: 'denied',
+    ad_personalization: 'denied', analytics_storage: 'denied', wait_for_update: 500});
+  window.MadnessGDPR = { floating_button: false, lang: 'it', privacy_url: 'https://app.example.com/privacy' };
+</script>
+<script src="https://www.example.com/gdpr/assets/js/embed.js" async></script>
+```
+3. Add a "Cookie preferences" link on every page: `onclick="window.ConsentManager && window.ConsentManager.openPreferences()"` (required when the floating button is hidden).
+4. Do not load `gtag.js` in the app: the module loads it after consent. The app's CSP must allow `https://www.example.com` (script, style, connect) and the Google domains.
+
+Only `floating_button`, `lang` and `privacy_url` can be set by the app; Google IDs, cookie duration and domain, policy version and texts come from the site, so site and app never disagree.
+
 ### Admin Panel
 The admin panel (`gdpr/dashboard/index.php`) allows you to:
 - Manage **Company Data** (automatically injected into policies).
@@ -103,7 +123,14 @@ The system uses CSS variables. You can override them in your main CSS:
 
 ## Update Log
 
-### v1.3.5 (Latest) - Consent Compliance Fixes
+### v1.4.0 (Latest) - Embed for Apps and Shared Consent
+- **Embed without PHP**: `assets/js/embed.js` loads the settings from `embed_config.php` and builds banner and preferences by itself, for apps (e.g. Next.js) that cannot include `banner.php`. See "App Integration (embed.js)" below.
+- **Optional floating button**: `floating_button: false` hides the 🍪 icon; `window.ConsentManager.openPreferences()` opens the preferences from any link.
+- **One consent for all subdomains**: new `$gdpr_cookie_domain` (e.g. `.example.com`); an existing host-only cookie is moved to the common domain with its original expiry. The banner says the choice applies to all sites of the domain.
+- **CORS for allowed apps**: new `$gdpr_allowed_origins`; `embed_config.php` and `log_consent.php` answer only those origins. The consent log has a new `Site` column.
+- **Single source for the UI**: banner and preferences markup are now created by `consent_manager.js`; `banner.php` and `embed_config.php` share `gdpr_settings.php`. New `gdpr-ready` event and `getConsent()` method.
+
+### v1.3.5 - Consent Compliance Fixes
 - **Close (X) on the banner**: closes without consent (only technical cookies), with a notice in the banner, as required by the Italian Garante cookie guidelines (10/06/2021).
 - **Per-category tags**: GA4 loads only with Analytics consent, Google Ads only with Marketing consent: no cookieless pings for a denied category. If the host page loads `gtag.js` itself, the module leaves its tags alone.
 - **Real withdrawal**: denying or withdrawing a category deletes the Google cookies already written for it.
