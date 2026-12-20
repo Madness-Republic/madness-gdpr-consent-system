@@ -226,6 +226,7 @@ if (!isset($gdpr_cookie_duration)) $gdpr_cookie_duration = 180;
 if (!isset($gdpr_default_lang)) $gdpr_default_lang = 'it';
 if (!isset($gdpr_privacy_url)) $gdpr_privacy_url = 'privacy.php';
 if (!isset($gdpr_enable_branding)) $gdpr_enable_branding = true;
+$gdpr_auto_update = (isset($gdpr_auto_update) && $gdpr_auto_update === true); // only editable in config.php
 if (!isset($gdpr_policy_date)) $gdpr_policy_date = '';
 if (!isset($gdpr_cookie_domain)) $gdpr_cookie_domain = '';
 if (!isset($gdpr_allowed_origins) || !is_array($gdpr_allowed_origins)) $gdpr_allowed_origins = [];
@@ -469,6 +470,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
         $config_content .= "\$gdpr_cookie_domain = " . $ve($c_domain) . "; // e.g. '.example.com': one consent for all subdomains\n";
         $config_content .= "\$gdpr_allowed_origins = " . $ve($c_origins) . "; // sites allowed to use embed.js (CORS)\n";
         $config_content .= "\$gdpr_enable_branding = " . $ve($en_branding) . "; // Show 'Madness' Branding\n";
+        $config_content .= "\$gdpr_auto_update = " . $ve($gdpr_auto_update) . "; // true = allow the dashboard to install updates from GitHub (unsigned package)\n";
         $config_content .= "\$gdpr_enabled_languages = " . $ve($enabled_langs) . ";\n\n";
         $config_content .= "// 3. Style Settings\n";
         $config_content .= "\$gdpr_col_primary = " . $ve($col_p) . ";\n";
@@ -993,9 +995,15 @@ foreach ($enabled_langs_to_load as $lang) {
                     <?php echo $t['update_warning']; ?>
                 </p>
             </div>
+            <?php if (!$gdpr_auto_update): ?>
+            <p style="font-size: 0.9rem; color: #cbd5e1; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 6px;">
+                <?php echo $t['update_disabled_note'] ?? 'Automatic update is off. To update, copy the files of the new version from GitHub over the module, without config.php, logs/ and content/. To turn it on, write $gdpr_auto_update = true; in config.php.'; ?>
+            </p>
+            <?php else: ?>
             <button type="button" id="btn-perform-update" onclick="doUpdate()" style="background: #10b981; color: white; border:none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: transform 0.2s;">
                 🚀 <?php echo $t['update_btn']; ?>
             </button>
+            <?php endif; ?>
         </div>
 
         <form method="POST">

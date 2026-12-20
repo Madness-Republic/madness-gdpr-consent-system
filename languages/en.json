@@ -178,7 +178,8 @@
         "rejected_fields": "These values were not valid and the previous values were kept: {fields}.",
         "sys_csrf_error": "Invalid or missing security token. Reload the page and try again.",
         "sys_msg_logs_unverified": "Could not verify the protection of logs/",
-        "sys_fix_not_effective": "The .htaccess file was written, but the re-check does not confirm that logs/ is protected. See the result below."
+        "sys_fix_not_effective": "The .htaccess file was written, but the re-check does not confirm that logs/ is protected. See the result below.",
+        "update_disabled_note": "Automatic update is off. To update, copy the files of the new version from GitHub over the module, leaving config.php, logs/ and content/ alone. To turn it on, write $gdpr_auto_update = true; in config.php: the package downloaded from GitHub is not signed."
     },
     "guide": {
         "title": "Installation Guide",

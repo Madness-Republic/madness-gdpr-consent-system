@@ -143,9 +143,18 @@ body {
 }
 ```
 
+## Updating the Module
+Automatic update from the dashboard is **off by default**: the package is downloaded from the GitHub `main` branch and is not signed, so whoever controls that branch would control the code running on your site.
+- **Manual update (recommended)**: copy the files of the new version over the module folder, without `config.php`, `logs/` and `content/`.
+- **Automatic update**: write `$gdpr_auto_update = true;` in `config.php` (it cannot be turned on from the dashboard). The dashboard then shows the "Update now" button when a newer version exists; it backs up the current files in `logs/` before copying.
+
 ## Update Log
 
-### v1.4.7 (Latest) - Privacy URL Check Fixed
+### v1.4.8 (Latest) - Automatic Update Off by Default
+- **Automatic update off by default**: new `$gdpr_auto_update` setting, `false` unless set to `true` in `config.php`. When it is off, `perform_update.php` refuses to run and the dashboard only tells that a new version exists, with the manual steps. The dashboard keeps the value when it saves the configuration but cannot change it.
+
+
+### v1.4.7 - Privacy URL Check Fixed
 - **Regex fixed in `gdpr_settings.php`**: the pattern that rejects control characters and backslashes in the privacy URL was invalid (`\\]` inside single quotes became `\]`), so PHP logged a warning on every page and the check was skipped. Every literal regex in the PHP code now compiles.
 
 ### v1.4.6 - Security Fixes from External Review

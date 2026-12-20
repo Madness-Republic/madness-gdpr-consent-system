@@ -58,6 +58,7 @@ These scripts run only after the user grants consent for the specific category.
 - **Dashboard protections**: CSRF tokens on every action, session cookie HttpOnly and SameSite=Strict, session timeout, login blocked for 15 minutes after 5 failed attempts per IP, password change requiring the current password and at least 10 characters. The install guide and the technical documentation are visible only after login.
 - **Log Security**: the `logs/` directory must not be downloadable from the web. On Apache the `.htaccess` in `logs/` denies access. On nginx `.htaccess` does nothing: the vhost needs `location ^~ /gdpr/logs/ { deny all; }` (adapt the path).
 - **System Check**: the dashboard tool verifies PHP requirements and permissions, and tests the `logs/` protection with a real HTTP request (403/404 = protected, 200 = public, anything else = could not verify).
+- **Updates**: automatic update from the dashboard is off unless `config.php` sets `$gdpr_auto_update = true;` (the package from GitHub is not signed). Manual update: copy the new files over the module, without `config.php`, `logs/` and `content/`.
 - **Name-Agnostic Deployment**: the auto-installer detects the installation directory name and builds the include path from it.
 - **IP masking**: as a data minimisation measure, the last octet of IPv4 addresses is masked and IPv6 addresses keep only the first 48 bits before they are written to the log. The result is still personal data (pseudonymised).
 

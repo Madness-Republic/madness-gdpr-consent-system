@@ -3,6 +3,24 @@ require_once __DIR__ . '/security.php';
 gdpr_require_login('json');
 header('Content-Type: application/json');
 gdpr_require_csrf('json'); // also rejects non-POST requests
+
+// Automatic update is off unless config.php sets $gdpr_auto_update = true (the package from GitHub is not signed)
+$gdpr_auto_update_on = (function () {
+    $gdpr_auto_update = false;
+    $f = __DIR__ . '/../config.php';
+    if (is_file($f)) {
+        ob_start();
+        include $f;
+        ob_end_clean();
+    }
+    return $gdpr_auto_update === true;
+})();
+if (!$gdpr_auto_update_on) {
+    http_response_code(403);
+    header('Content-Type: application/json');
+    echo json_encode(['success' => false, 'error' => 'Automatic update is disabled. Set $gdpr_auto_update = true; in config.php to enable it, or update by copying the files.']);
+    exit;
+}
 set_time_limit(300); // 5 minutes max
 
 const GDPR_UPD_MAX_DOWNLOAD = 10 * 1024 * 1024;   // 10 MB

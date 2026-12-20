@@ -17,6 +17,7 @@ $gdpr_policy_date = ''; // YYYY-MM-DD: date shown in the policy; changing it ask
 $gdpr_cookie_domain = ''; // e.g. '.example.com': one consent for all subdomains (default: this host only)
 $gdpr_allowed_origins = []; // e.g. ['https://app.example.com']: sites allowed to use assets/js/embed.js (CORS)
 $gdpr_enable_branding = true; // Show 'Madness' Branding
+$gdpr_auto_update = false; // true = allow the dashboard to install updates from GitHub (the package is not signed)
 $gdpr_enabled_languages = ['it', 'en'];
 
 // 3. Style Settings

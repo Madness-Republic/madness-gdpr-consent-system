@@ -178,7 +178,8 @@
         "rejected_fields": "Questi valori non erano validi, ho tenuto quelli precedenti: {fields}.",
         "sys_csrf_error": "Token di sicurezza non valido o mancante. Ricarica la pagina e riprova.",
         "sys_msg_logs_unverified": "Non è stato possibile verificare la protezione della cartella logs/",
-        "sys_fix_not_effective": "Il file .htaccess è stato scritto, ma la nuova verifica non conferma che logs/ sia protetta. Vedi il risultato qui sotto."
+        "sys_fix_not_effective": "Il file .htaccess è stato scritto, ma la nuova verifica non conferma che logs/ sia protetta. Vedi il risultato qui sotto.",
+        "update_disabled_note": "Aggiornamento automatico disattivato. Per aggiornare, copia i file della nuova versione da GitHub sopra quelli del modulo, senza toccare config.php, logs/ e content/. Per attivarlo, scrivi $gdpr_auto_update = true; in config.php: il pacchetto scaricato da GitHub non è firmato."
     },
     "guide": {
         "title": "Guida all'Installazione",
