@@ -26,6 +26,7 @@ $gdpr_col_accept_2 = '#ff4d4d';
 $gdpr_col_secondary = '#cccccc';
 $gdpr_col_bg = '#1e1e1e';
 $gdpr_col_text = '#ffffff';
+$gdpr_col_accent = ''; // links and switches; '' = accent of the page (e.g. var(--accent-turquoise))
 $gdpr_bg_opacity = 95;
 $gdpr_admin_pass = '$2y$12$4T/fgHwpNXPPxcU4.whs.OVnUMHNY3CH3B/bKN3VeL6t/L3U7wmOq';
 

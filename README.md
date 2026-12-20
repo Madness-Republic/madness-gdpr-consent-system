@@ -1,5 +1,5 @@
 # Madness GDPR Consent System
-![Version](https://img.shields.io/badge/version-1.4.3-orange.svg)
+![Version](https://img.shields.io/badge/version-1.4.4-orange.svg)
 ![Last Update](https://img.shields.io/github/last-commit/Madness-Republic/madness-gdpr-consent-system)
 
 Lightweight, dependency-free, and modular GDPR Cookie Consent system with multi-language support, Admin Panel, and Proof of Consent.
@@ -140,7 +140,13 @@ The system uses CSS variables. You can override them in your main CSS:
 
 ## Update Log
 
-### v1.4.3 (Latest) - Preferences Window Polish
+### v1.4.4 (Latest) - Admin Colours Applied Again
+- **Fix (regression from v1.4.0)**: the colours and opacity set in the admin panel were overridden by the module's own CSS defaults whenever `banner.php` is included in `<body>` (only the button gradient was applied). They now win over the defaults, while a page that sets the `--gdpr-*` variables itself (on `body` or `#gdpr-root`, e.g. to follow a light/dark theme) still wins over them.
+- **Admin colours are the default**: the admin panel now says so; sites with their own theme and apps with `theme: 'host'` keep their own colours.
+- **Accent colour**: new optional `$gdpr_col_accent` (links, switches); empty = the page's accent.
+- **Realistic live preview**: the banner is shown over a sample page, dark or light, so opacity and contrast can be judged.
+
+### v1.4.3 - Preferences Window Polish
 - **Title**: "Cookie Preferences" is bold and spaced from the text below (new `--gdpr-title-weight`, `--gdpr-modal-title-size`).
 - **Links**: the policy links in the preferences window use `--gdpr-link` like the banner; fixed inline colours removed (site defaults unchanged: accent in the intro, secondary colour in the footer).
 

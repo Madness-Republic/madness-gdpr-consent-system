@@ -55,7 +55,7 @@
         "col_accept_1": "Aceptar: Color 1 (Gradiente)",
         "col_accept_2": "Aceptar: Color 2 (Gradiente)",
         "col_secondary": "Color Secundario/Gris",
-        "col_bg": "Fondo Banner/Modal",
+        "col_bg": "Fondo del Banner",
         "col_text": "Color Texto",
         "preview_title": "Vista Previa",
         "bg_opacity": "Opacidad Fondo",
@@ -149,7 +149,13 @@
         "update_up_to_date": "El sistema está actualizado.",
         "update_error": "Error durante la actualización.",
         "update_success": "¡Sistema actualizado con éxito! Recargando página.",
-        "update_warning": "⚠️ Advertencia: Asegúrese di tener una copia di seguridad antes di proceder. Los archivos core serán sobrescritos."
+        "update_warning": "⚠️ Advertencia: Asegúrese di tener una copia di seguridad antes di proceder. Los archivos core serán sobrescritos.",
+        "style_scope": "Estos colores son el <b>valor predeterminado</b>: se aplican a las páginas que no redefinen las variables <code>--gdpr-*</code> en su propio CSS. Un sitio que las redefine (por ejemplo para seguir su tema claro/oscuro) y las apps que usan <code>theme: 'host'</code> muestran el banner con sus propios colores; allí solo cuentan los ajustes que el sitio no redefine.",
+        "col_accent": "Acento (enlaces e interruptores)",
+        "col_accent_page": "Usar el de la página",
+        "preview_bg_dark": "Página oscura",
+        "preview_bg_light": "Página clara",
+        "preview_note": "El banner se muestra sobre una página de ejemplo: con opacidad baja se ve cuánto se transparenta el contenido."
     },
     "guide": {
         "title": "Guía de Instalación",

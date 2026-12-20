@@ -201,6 +201,7 @@ if (!isset($gdpr_col_accept_2)) $gdpr_col_accept_2 = '#ff4d4d';
 if (!isset($gdpr_col_secondary)) $gdpr_col_secondary = '#cccccc';
 if (!isset($gdpr_col_bg)) $gdpr_col_bg = '#1e1e1e';
 if (!isset($gdpr_col_text)) $gdpr_col_text = '#ffffff';
+if (!isset($gdpr_col_accent)) $gdpr_col_accent = ''; // '' = accent of the page
 if (!isset($gdpr_bg_opacity)) $gdpr_bg_opacity = 95; // Default 95%
 // Default Texts (we will load them dynamically later, but we need defaults if not set)
 // No static defaults needed here as we will loop available langs
@@ -252,6 +253,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
     $col_s = trim($_POST['col_secondary']);
     $col_b = trim($_POST['col_bg']);
     $col_t = trim($_POST['col_text']);
+    $col_ac = !empty($_POST['col_accent_page']) ? '' : trim($_POST['col_accent'] ?? '');
+    if ($col_ac !== '' && !preg_match('/^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/', $col_ac)) $col_ac = '';
     $bg_op = (int) $_POST['bg_opacity'];
 
     // Dynamic Texts & Policies
@@ -301,6 +304,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
     $config_content .= "\$gdpr_col_secondary = " . var_export($col_s, true) . ";\n";
     $config_content .= "\$gdpr_col_bg = " . var_export($col_b, true) . ";\n";
     $config_content .= "\$gdpr_col_text = " . var_export($col_t, true) . ";\n";
+    $config_content .= "\$gdpr_col_accent = " . var_export($col_ac, true) . "; // links and switches; '' = accent of the page\n";
     $config_content .= "\$gdpr_bg_opacity = $bg_op;\n\n";
     $config_content .= "// 4. Text Settings\n";
 
@@ -335,6 +339,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
         $gdpr_col_secondary = $col_s;
         $gdpr_col_bg = $col_b;
         $gdpr_col_text = $col_t;
+        $gdpr_col_accent = $col_ac;
         $gdpr_bg_opacity = $bg_op;
 
         foreach ($dynamic_texts as $lang => $txt) {
@@ -641,7 +646,24 @@ foreach ($enabled_langs_to_load as $lang) {
                 width: 140% !important;
             }
         }
-    </style>
+    
+        /* Live preview: mock page under the banner */
+        .preview-dark { background: #121212; color: #e5e5e5; }
+        .preview-light { background: #f6f3ec; color: #1d1d1f; }
+        .preview-page { position: absolute; inset: 0; padding: 14px 18px; overflow: hidden; font-family: system-ui, sans-serif; }
+        .pp-nav { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; }
+        .pp-nav span { height: 8px; width: 48px; border-radius: 4px; background: currentColor; opacity: .35; }
+        .pp-nav .pp-logo { width: 70px; height: 18px; opacity: 1; background: linear-gradient(90deg, #f09100, #e0245e); }
+        .pp-nav .pp-cta { margin-left: auto; width: 80px; height: 22px; opacity: 1; background: #f09100; }
+        .pp-title { font-size: 1.9rem; font-weight: 800; letter-spacing: .02em; margin-bottom: 8px; }
+        .pp-text { font-size: .85rem; line-height: 1.45; opacity: .85; margin-bottom: 12px; max-width: 900px; }
+        .pp-row { display: flex; gap: 12px; margin-bottom: 12px; }
+        .pp-img { flex: 1.2; min-height: 90px; border-radius: 8px; background: linear-gradient(135deg, #1de9b6 0%, #2563eb 45%, #e0245e 100%); }
+        .pp-card { flex: 1; padding: 10px; border-radius: 8px; font-size: .78rem; display: flex; flex-direction: column; gap: 4px; background: rgba(127,127,127,.18); border-top: 3px solid #f09100; }
+        .preview-bg-switch { display: inline-flex; border: 1px solid #475569; border-radius: 6px; overflow: hidden; }
+        .preview-bg-switch button { background: transparent; color: #cbd5e1; border: 0; padding: 5px 12px; cursor: pointer; font-size: .8rem; }
+        .preview-bg-switch button.active { background: #f59e0b; color: #0f172a; font-weight: 600; }
+</style>
     <link rel="stylesheet" href="../assets/css/cookie_style.css">
     <!-- Note: using relative path logic for admin usually serving from gdpr/ -->
     <script>
@@ -928,6 +950,7 @@ foreach ($enabled_langs_to_load as $lang) {
             <div class="card">
                 <h2>🎨 <?php echo $t['style_title']; ?></h2>
                 <p style="font-size: 0.9rem; color: #94a3b8;"><?php echo $t['style_desc']; ?></p>
+                <p style="font-size: 0.85rem; color: #cbd5e1; background: #0f172a; border-left: 3px solid #f59e0b; padding: 10px 12px; border-radius: 4px;"><?php echo $t['style_scope']; ?></p>
 
                 <div class="responsive-flex" style="gap: 15px; margin-bottom: 20px;">
                     <div style="flex:1; min-width: 140px;">
@@ -1005,6 +1028,18 @@ foreach ($enabled_langs_to_load as $lang) {
                                 onchange="document.getElementById('col_text').value = this.value; updatePreview();">
                         </div>
                     </div>
+                    <div style="flex:1; min-width: 140px;">
+                        <label style="font-size: 0.85rem;"><?php echo $t['col_accent']; ?></label>
+                        <div style="display:flex; gap:5px; align-items:center;">
+                            <input type="color" name="col_accent" id="col_accent"
+                                value="<?php echo htmlspecialchars($gdpr_col_accent !== '' ? $gdpr_col_accent : '#1de9b6'); ?>"
+                                style="width: 35px; padding: 0; border: none; height: 35px; cursor: pointer; border-radius: 4px;">
+                            <label style="font-size: 0.8rem; font-weight: normal; display:flex; gap:4px; align-items:center; margin:0;">
+                                <input type="checkbox" name="col_accent_page" id="col_accent_page" value="1" <?php echo $gdpr_col_accent === '' ? 'checked' : ''; ?>>
+                                <?php echo $t['col_accent_page']; ?>
+                            </label>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="form-group" style="margin-top: 25px;">
@@ -1017,17 +1052,32 @@ foreach ($enabled_langs_to_load as $lang) {
 
                 <hr style="border: 0; border-top: 1px solid #334155; margin: 20px 0;">
 
-                <h3><?php echo $t['preview_title']; ?></h3>
-                <div id="preview-container"
-                    style="position: relative; min-height: 300px; height: auto; background: #333; border-radius: 8px; border: 1px dashed #666; display: flex; align-items: flex-end; justify-content: flex-end; padding: 20px; overflow: hidden; min-width: 320px;">
-                    <!-- Mock Background -->
-                    <div
-                        style="position: absolute; top:0; left:0; width:100%; height:100%; opacity: 0.3; background-image: repeating-linear-gradient(45deg, #444 0, #444 1px, transparent 0, transparent 50%); background-size: 20px 20px;">
+                <div style="display:flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <h3 style="margin: 0;"><?php echo $t['preview_title']; ?></h3>
+                    <div class="preview-bg-switch" role="group" aria-label="<?php echo htmlspecialchars($t['preview_title']); ?>">
+                        <button type="button" data-bg="dark" class="active"><?php echo $t['preview_bg_dark']; ?></button>
+                        <button type="button" data-bg="light"><?php echo $t['preview_bg_light']; ?></button>
+                    </div>
+                </div>
+                <p style="font-size: 0.8rem; color: #94a3b8; margin: 6px 0 10px;"><?php echo $t['preview_note']; ?></p>
+                <div id="preview-container" class="preview-dark"
+                    style="position: relative; min-height: 340px; height: auto; border-radius: 8px; border: 1px dashed #666; display: flex; align-items: flex-end; justify-content: flex-end; padding: 20px; overflow: hidden; min-width: 320px;">
+                    <!-- Mock page under the banner: text, image and cards show how much shows through -->
+                    <div class="preview-page" aria-hidden="true">
+                        <div class="pp-nav"><span class="pp-logo"></span><span></span><span></span><span></span><span class="pp-cta"></span></div>
+                        <div class="pp-title">RESTITUIAMO SPAZIO</div>
+                        <div class="pp-text">Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</div>
+                        <div class="pp-row">
+                            <div class="pp-img"></div>
+                            <div class="pp-card"><b>Padel</b><span>Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore.</span></div>
+                            <div class="pp-card"><b>Pickleball</b><span>Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia.</span></div>
+                        </div>
+                        <div class="pp-text">Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis.</div>
                     </div>
 
                     <!-- Mock Banner -->
                     <div class="gdpr-banner"
-                        style="display: block; position: relative; right: auto; bottom: auto; animation: none;">
+                        style="display: block; position: relative; right: auto; bottom: auto; animation: none; z-index: 1;">
                         <div class="gdpr-content">
                             <div class="gdpr-text">
                                 <h3><?php echo $t['preview_policy']; ?></h3>
@@ -1081,8 +1131,10 @@ foreach ($enabled_langs_to_load as $lang) {
                         container.style.setProperty('--gdpr-bg', rgbaBg);
 
                         container.style.setProperty('--gdpr-text', colT);
-                        // Standard colors don't change often but accent usually matches primary or specific
-                        container.style.setProperty('--gdpr-accent', '#1de9b6');
+                        // Accent: own colour, or the page's (here the default turquoise)
+                        const accentPage = document.getElementById('col_accent_page').checked;
+                        document.getElementById('col_accent').disabled = accentPage;
+                        container.style.setProperty('--gdpr-accent', accentPage ? '#1de9b6' : document.getElementById('col_accent').value);
 
                         // Update Text Preview from Inputs
                         const adminUiLang = '<?php echo $ui_lang; ?>';
@@ -1111,6 +1163,16 @@ foreach ($enabled_langs_to_load as $lang) {
                     document.getElementById('col_secondary').addEventListener('input', updatePreview);
                     document.getElementById('col_bg').addEventListener('input', updatePreview);
                     document.getElementById('col_text').addEventListener('input', updatePreview);
+                    document.getElementById('col_accent').addEventListener('input', updatePreview);
+                    document.getElementById('col_accent_page').addEventListener('change', updatePreview);
+                    document.querySelectorAll('.preview-bg-switch button').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            document.querySelectorAll('.preview-bg-switch button').forEach(b => b.classList.toggle('active', b === btn));
+                            const c = document.getElementById('preview-container');
+                            c.classList.toggle('preview-dark', btn.dataset.bg === 'dark');
+                            c.classList.toggle('preview-light', btn.dataset.bg === 'light');
+                        });
+                    });
 
                     enabledLangs.forEach(lang => {
                          const t = document.getElementsByName('text_title_' + lang)[0];

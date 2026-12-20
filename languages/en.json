@@ -55,7 +55,7 @@
         "col_accept_1": "Accept: Color 1 (Gradient)",
         "col_accept_2": "Accept: Color 2 (Gradient)",
         "col_secondary": "Secondary/Grey Color",
-        "col_bg": "Banner/Modal Background",
+        "col_bg": "Banner Background",
         "col_text": "Text Color",
         "preview_title": "Live Preview",
         "bg_opacity": "Background Opacity",
@@ -149,7 +149,13 @@
         "update_up_to_date": "System is up to date.",
         "update_error": "Error during update.",
         "update_success": "System updated successfully! Reloading page.",
-        "update_warning": "⚠️ Warning: Ensure you have a site backup before proceeding. Core files will be overwritten."
+        "update_warning": "⚠️ Warning: Ensure you have a site backup before proceeding. Core files will be overwritten.",
+        "style_scope": "These colours are the <b>default</b>: they apply to pages that do not redefine the <code>--gdpr-*</code> variables in their own CSS. A site that redefines them (e.g. to follow its light/dark theme) and apps using <code>theme: 'host'</code> show the banner in their own colours; there only the settings the site does not redefine count.",
+        "col_accent": "Accent (links and switches)",
+        "col_accent_page": "Use the page's",
+        "preview_bg_dark": "Dark page",
+        "preview_bg_light": "Light page",
+        "preview_note": "The banner is shown over a sample page: with low opacity you can see how much of the content shows through."
     },
     "guide": {
         "title": "Installation Guide",

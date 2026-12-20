@@ -431,11 +431,14 @@ class ConsentManager {
             '--gdpr-btn-accept-2': safe(s.accept_2),
             '--gdpr-secondary': safe(s.secondary),
             '--gdpr-bg': safe(s.bg),
-            '--gdpr-text': safe(s.text)
+            '--gdpr-text': safe(s.text),
+            '--gdpr-accent': safe(s.accent)
         };
         const style = document.createElement('style');
         style.id = 'gdpr-style-vars';
-        style.textContent = ':root{' + Object.keys(vars).filter(k => vars[k]).map(k => k + ':' + vars[k]).join(';') + '}';
+        // ':root:root' beats the defaults in cookie_style.css (':root', which may load later, e.g. from
+        // banner.php in <body>) but not a page that sets the variables on body or #gdpr-root.
+        style.textContent = ':root:root{' + Object.keys(vars).filter(k => vars[k]).map(k => k + ':' + vars[k]).join(';') + '}';
         document.head.appendChild(style);
     }
 

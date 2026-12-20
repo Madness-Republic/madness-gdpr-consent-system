@@ -82,6 +82,7 @@ if (!function_exists('gdpr_public_settings')) {
                 'secondary' => gdpr_valid_color($gdpr_col_secondary ?? null, '#cccccc'),
                 'bg' => 'rgba(' . gdpr_hex_to_rgb_list($col_bg) . ', ' . ($opacity / 100) . ')',
                 'text' => gdpr_valid_color($gdpr_col_text ?? null, '#ffffff'),
+                'accent' => gdpr_valid_color($gdpr_col_accent ?? null, ''), // '' = accent of the page
             ],
             'texts' => $texts,
         ];
