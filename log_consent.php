@@ -29,17 +29,38 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 // 2. Get Data
-$input = json_decode(file_get_contents('php://input'), true);
+// Body limited to 4 KB (read one byte more to detect an oversized body)
+$raw = file_get_contents('php://input', false, null, 0, 4097);
+if ($raw !== false && strlen($raw) > 4096) {
+    http_response_code(413);
+    echo json_encode(['error' => 'Payload too large']);
+    exit;
+}
+$input = json_decode((string) $raw, true);
 
-if (!$input) {
+if (!$input || !is_array($input)) {
     http_response_code(400);
     echo json_encode(['error' => 'Invalid JSON']);
     exit;
 }
 
 // 3. Validation
-$consent_id = $input['consent_id'] ?? 'unknown';
-$preferences = $input['preferences'] ?? [];
+$consent_id = $input['consent_id'] ?? '';
+if (!is_string($consent_id) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $consent_id)) {
+    http_response_code(400);
+    echo json_encode(['error' => 'Invalid consent_id']);
+    exit;
+}
+
+// Keep only the keys the JS sends; unknown keys are dropped
+$raw_prefs = is_array($input['preferences'] ?? null) ? $input['preferences'] : [];
+$preferences = [];
+foreach (['necessary', 'analytics', 'marketing'] as $key) {
+    $preferences[$key] = !empty($raw_prefs[$key]);
+}
+if (isset($raw_prefs['policy_version']) && is_scalar($raw_prefs['policy_version'])) {
+    $preferences['policy_version'] = substr(preg_replace('/[^0-9A-Za-z.:_-]/', '', (string) $raw_prefs['policy_version']), 0, 32);
+}
 $timestamp = date('Y-m-d H:i:s');
 $user_agent = $_SERVER['HTTP_USER_AGENT'] ?? 'Unknown';
 
@@ -56,16 +77,23 @@ if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
     $ip_parts[] = '0';
     $anonymized_ip = implode('.', $ip_parts);
 } elseif (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-    // Keep first 3 blocks for IPv6
-    $ip_parts = explode(':', $ip);
-    $anonymized_ip = implode(':', array_slice($ip_parts, 0, 3)) . '::';
+    // Keep the first 48 bits, zero the rest (2001:db8:abcd:1::5 -> 2001:db8:abcd::)
+    $packed = inet_pton($ip);
+    $anonymized_ip = $packed !== false
+        ? inet_ntop(substr($packed, 0, 6) . str_repeat("\0", 10))
+        : '0.0.0.0';
 } else {
     $anonymized_ip = '0.0.0.0';
 }
 
 // 5. Format Log Entry
 // Columns: Date, ConsentID, IP (Anon), Categories (JSON), UserAgent, Site
-$log_entry = [
+// CSV formula injection: neutralize cells starting with = + - @ tab or CR
+$csv_safe = function ($v) {
+    $v = (string) $v;
+    return ($v !== '' && strpos("=+-@\t\r", $v[0]) !== false) ? "'" . $v : $v;
+};
+$log_entry = array_map($csv_safe, [
     $timestamp,
     $consent_id,
     $anonymized_ip,
@@ -73,7 +101,7 @@ $log_entry = [
     // Simple sanitization for UA to avoid CSV breaking
     str_replace([",", "\n", "\r"], "", substr($user_agent, 0, 100)),
     $site
-];
+]);
 
 // 6. Write to File
 $log_dir = __DIR__ . '/logs';
@@ -89,17 +117,23 @@ if (!file_exists($htaccess_path)) {
 }
 
 $log_file = $log_dir . '/consent_' . date('Y-m-d') . '.csv';
-$is_new = !file_exists($log_file);
 
 $fp = fopen($log_file, 'a');
-if ($fp) {
-    if ($is_new) {
+if ($fp && flock($fp, LOCK_EX)) {
+    // Header only if the file is still empty once we hold the lock
+    fseek($fp, 0, SEEK_END);
+    if (ftell($fp) === 0) {
         fputcsv($fp, ['Timestamp', 'ConsentID', 'IP_Anon', 'Preferences', 'UserAgent', 'Site']);
     }
     fputcsv($fp, $log_entry);
+    fflush($fp);
+    flock($fp, LOCK_UN);
     fclose($fp);
     echo json_encode(['status' => 'success']);
 } else {
+    if ($fp) {
+        fclose($fp);
+    }
     http_response_code(500);
     echo json_encode(['error' => 'Could not write log']);
 }

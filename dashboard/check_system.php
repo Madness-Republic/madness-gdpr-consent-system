@@ -1,34 +1,35 @@
 <?php
-session_start();
+require_once __DIR__ . '/security.php';
+gdpr_require_login('redirect');
 /**
  * Madness GDPR - System Self-Test
  */
 
-$ui_lang = $_GET['lang'] ?? 'it';
-$lang_file = __DIR__ . "/../languages/$ui_lang.json";
-if (!file_exists($lang_file))
-    $ui_lang = 'it';
+// Whitelist the language against the existing language files
+$ui_lang = 'it';
+$req_lang = $_GET['lang'] ?? 'it';
+if (is_string($req_lang) && preg_match('/^[A-Za-z0-9_-]+$/', $req_lang)
+    && in_array($req_lang, array_map(function ($f) { return basename($f, '.json'); }, glob(__DIR__ . '/../languages/*.json') ?: []), true)) {
+    $ui_lang = $req_lang;
+}
 $lang_json = json_decode(file_get_contents(__DIR__ . "/../languages/$ui_lang.json"), true);
 $t = $lang_json['admin'];
-
-// Simple Auth check (mirrors dashboard/index.php)
-if (!isset($_SESSION['gdpr_admin_logged_in']) || $_SESSION['gdpr_admin_logged_in'] !== true) {
-    echo $t['unauthorized'] ?? "Unauthorized. Please log in to the dashboard first.";
-    exit;
-}
 
 $root_dir = __DIR__ . '/../';
 $fix_msg = "";
 $fix_error = "";
 
-// --- AUTO-FIX LOGIC ---
-if (isset($_GET['fix'])) {
-    if ($_GET['fix'] === 'logs_http' || $_GET['fix'] === 'htaccess') {
+// --- AUTO-FIX LOGIC (POST + CSRF) ---
+$fix_attempted = false;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['fix'] ?? '') !== '') {
+    if (!gdpr_csrf_valid()) {
+        $fix_error = $t['sys_csrf_error'] ?? 'Invalid or missing security token. Reload the page and try again.';
+    } elseif ($_POST['fix'] === 'logs_http' || $_POST['fix'] === 'htaccess') {
         $logs_dir = $root_dir . 'logs/';
         if (is_dir($logs_dir) && is_writable($logs_dir)) {
             $htaccess_content = "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order Deny,Allow\n    Deny from all\n</IfModule>";
-            if (file_put_contents($logs_dir . '.htaccess', $htaccess_content)) {
-                $fix_msg = $t['sys_fix_success'];
+            if (gdpr_atomic_write($logs_dir . '.htaccess', $htaccess_content)) {
+                $fix_attempted = true; // outcome is decided by the real probe below
             } else {
                 $fix_error = $t['sys_fix_error'];
             }
@@ -93,9 +94,19 @@ if (!is_dir($logs_dir)) {
         if ($code === 200) {
             $probe_status = 'fail';
             $probe_msg = $t['sys_msg_logs_public'];
-        } elseif ($code >= 300) {
+        } elseif (in_array($code, [401, 403, 404, 410], true)) {
             $probe_status = 'pass';
             $probe_msg = $t['sys_msg_logs_protected'] . ' (HTTP ' . $code . ')';
+        } else {
+            $probe_status = 'warning';
+            $probe_msg = ($t['sys_msg_logs_unverified'] ?? 'Could not verify the protection of logs/') . ' (HTTP ' . $code . ')';
+        }
+    }
+    if ($fix_attempted) {
+        if ($probe_status === 'pass') {
+            $fix_msg = $t['sys_fix_success'];
+        } else {
+            $fix_error = $t['sys_fix_not_effective'] ?? 'The .htaccess file was written, but the re-check shows logs/ is still not confirmed as protected. See the result below.';
         }
     }
     $results[] = [
@@ -281,6 +292,8 @@ $results[] = [
             font-size: 0.75rem;
             display: inline-block;
             margin-top: 10px;
+            border: 0;
+            cursor: pointer;
         }
 
         .btn-small:hover {
@@ -355,8 +368,11 @@ $results[] = [
                             <?php echo $res['fix']; ?>
                             <br>
                             <?php if (isset($res['allow_auto_fix']) && $res['allow_auto_fix']): ?>
-                                <a href="?fix=<?php echo $res['id']; ?>&lang=<?php echo $ui_lang; ?>"
-                                    class="btn-small"><?php echo $t['sys_fix_btn']; ?></a>
+                                <form method="post" action="?lang=<?php echo htmlspecialchars($ui_lang, ENT_QUOTES); ?>" style="display:inline">
+                                    <?php echo gdpr_csrf_field(); ?>
+                                    <input type="hidden" name="fix" value="<?php echo htmlspecialchars($res['id'], ENT_QUOTES); ?>">
+                                    <button type="submit" class="btn-small"><?php echo $t['sys_fix_btn']; ?></button>
+                                </form>
                             <?php endif; ?>
                         </div>
                     <?php endif; ?>

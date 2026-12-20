@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . '/security.php';
+gdpr_require_login('redirect');
+
 include_once __DIR__ . '/../config.php';
 
 // Discover Languages for labels
@@ -72,13 +75,16 @@ foreach (glob(__DIR__ . '/../languages/*.json') as $file) {
             // Map for flags
             $flags = ['it' => '🇮🇹', 'en' => '🇬🇧', 'es' => '🇪🇸', 'fr' => '🇫🇷', 'de' => '🇩🇪'];
 
+            $enabled_langs = array_values(array_filter($enabled_langs, function ($c) {
+                return is_string($c) && preg_match('/^[a-z]{2}(_[A-Z]{2})?$/', $c);
+            }));
             foreach ($enabled_langs as $index => $lang):
                 $flag = isset($flags[$lang]) ? $flags[$lang] : '🌐';
                 $l_name = $flag . ' ' . (isset($available_langs[$lang]) ? $available_langs[$lang] : strtoupper($lang));
                 ?>
                 <button class="policy-lang-btn <?php echo $index === 0 ? 'active' : ''; ?>"
-                    data-lang-btn="<?php echo $lang; ?>" onclick="switchPolicy('<?php echo $lang; ?>', this)">
-                    <?php echo $l_name; ?>
+                    data-lang-btn="<?php echo htmlspecialchars($lang, ENT_QUOTES); ?>" onclick='switchPolicy(<?php echo htmlspecialchars(json_encode($lang), ENT_QUOTES); ?>, this)'>
+                    <?php echo htmlspecialchars($l_name, ENT_QUOTES); ?>
                 </button>
             <?php endforeach; ?>
         </div>
@@ -88,7 +94,7 @@ foreach (glob(__DIR__ . '/../languages/*.json') as $file) {
             foreach ($enabled_langs as $lang) {
                 // Set lang for policy engine to correctly identify content inside policy.php
                 $_GET['lang'] = $lang;
-                echo "<div class='policy-item' id='policy-$lang' style='display: none;'>";
+                echo "<div class='policy-item' id='policy-" . htmlspecialchars($lang, ENT_QUOTES) . "' style='display: none;'>";
                 include '../policy.php';
                 echo "</div>";
             }

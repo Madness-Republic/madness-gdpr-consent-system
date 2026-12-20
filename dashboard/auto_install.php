@@ -1,24 +1,18 @@
 <?php
-session_start();
-include_once __DIR__ . '/../config.php';
-
-// Auth Check
-if (!isset($_SESSION['gdpr_admin_logged_in']) || $_SESSION['gdpr_admin_logged_in'] !== true) {
-    http_response_code(403);
-    echo json_encode(['error' => 'Unauthorized']);
-    exit;
-}
-
+require_once __DIR__ . '/security.php';
+gdpr_require_login('json');
 header('Content-Type: application/json');
+gdpr_require_csrf('json');
 
 $action = $_POST['action'] ?? '';
-$target_file = $_POST['target_file'] ?? '';
+$target_file = is_string($_POST['target_file'] ?? '') ? ($_POST['target_file'] ?? '') : '';
 
-// Root of the website (assuming gdpr is in root/gdpr)
+$module_dir = realpath(__DIR__ . '/../');
+// Root of the website (the module lives in root/<module folder>)
 $base_dir = realpath(__DIR__ . '/../../');
+$backup_dir = $module_dir . '/logs/install_backups';
 
-// Allowed files to scan/modify
-// Allowed files to scan/modify
+// Files the scan offers
 $allowed_files = [
     'footer.php',
     'index.php',
@@ -33,15 +27,42 @@ $allowed_files = [
     'common/footer.php'
 ];
 
+/**
+ * Resolve a site-relative path to a safe target, or false.
+ * Must be an existing file inside the site root (separator-aware), outside the module folder,
+ * not config.php, and with a .php/.html/.htm extension.
+ */
 function get_target_path($file)
 {
-    global $base_dir;
-    // Simple verification
-    $path = realpath($base_dir . '/' . $file);
-    if ($path && strpos($path, $base_dir) === 0) {
-        return $path;
+    global $base_dir, $module_dir;
+    if (!is_string($file) || $file === '' || strpos($file, "\0") !== false || strpos($file, '\\') !== false) {
+        return false;
     }
-    return false;
+    $path = realpath($base_dir . '/' . ltrim($file, '/'));
+    if (!$path || !is_file($path)) {
+        return false;
+    }
+    $base = rtrim($base_dir, '/');
+    if (!($path === $base_dir || strpos($path, $base . '/') === 0)) {
+        return false;
+    }
+    $mod = rtrim($module_dir, '/');
+    if ($path === $mod || strpos($path, $mod . '/') === 0) {
+        return false;
+    }
+    if (strtolower(basename($path)) === 'config.php') {
+        return false;
+    }
+    if (!in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['php', 'html', 'htm'], true)) {
+        return false;
+    }
+    return $path;
+}
+
+function get_relative_path($abs)
+{
+    global $base_dir;
+    return ltrim(substr($abs, strlen($base_dir)), '/');
 }
 
 function get_relative_gdpr_path($target_abs_path)
@@ -50,112 +71,117 @@ function get_relative_gdpr_path($target_abs_path)
 
     // Relative directory of target file from root
     $rel_dir = trim(substr(dirname($target_abs_path), strlen($base_dir)), '/');
-
-    // Calculate depth
     $depth = $rel_dir === '' ? 0 : count(explode('/', $rel_dir));
-
-    // Generate prefix (e.g. "../")
     $prefix = $depth == 0 ? '' : str_repeat('../', $depth);
 
-    // Dynamically determine the GDPR folder name
+    // Dynamic module folder name
     $gdpr_folder = basename(dirname(__DIR__));
     return $prefix . $gdpr_folder . '/banner.php';
+}
+
+function backup_path_for($abs)
+{
+    global $backup_dir;
+    return $backup_dir . '/' . sha1(get_relative_path($abs)) . '.bak';
+}
+
+/** Existing backup (new location first, then legacy <file>.bak) or null. */
+function find_backup($abs)
+{
+    $b = backup_path_for($abs);
+    if (is_file($b)) {
+        return $b;
+    }
+    if (is_file($abs . '.bak')) {
+        return $abs . '.bak';
+    }
+    return null;
+}
+
+function out($data)
+{
+    echo json_encode($data);
+    exit;
 }
 
 // ACTION: SCAN
 if ($action === 'scan') {
     $results = [];
-    $custom_file = trim($_POST['custom_file'] ?? '');
-
-    // If custom file provided, add it to scan list temporarily
-    if ($custom_file && pathinfo($custom_file, PATHINFO_EXTENSION) === 'php') {
-        // Prevent directory traversal characters in simple check, though realpath handles it
-        // and add to the BEGINNING of the list so it appears first
-        if (strpos($custom_file, '..') === false) {
-            array_unshift($allowed_files, $custom_file);
-        }
+    $list = $allowed_files;
+    $custom_file = trim((string) ($_POST['custom_file'] ?? ''));
+    if ($custom_file !== '' && get_target_path($custom_file) !== false) {
+        array_unshift($list, ltrim($custom_file, '/'));
     }
 
-    foreach ($allowed_files as $f) {
-        $path = $base_dir . '/' . $f;
-
-        if (file_exists($path)) {
-            $content = file_get_contents($path);
-            $installed = strpos($content, 'gdpr/banner.php') !== false;
-            $writable = is_writable($path);
-
-            $results[] = [
-                'file' => $f,
-                'exists' => true,
-                'installed' => $installed,
-                'writable' => $writable,
-                'backup' => file_exists($path . '.bak')
-            ];
+    $seen = [];
+    foreach ($list as $f) {
+        $path = get_target_path($f);
+        if (!$path || isset($seen[$path])) {
+            continue;
         }
+        $seen[$path] = true;
+        $content = (string) file_get_contents($path);
+        $results[] = [
+            'file' => $f,
+            'exists' => true,
+            'installed' => strpos($content, get_relative_gdpr_path($path)) !== false,
+            'writable' => is_writable($path),
+            'backup' => find_backup($path) !== null
+        ];
     }
-    echo json_encode(['files' => $results]);
-    exit;
+    out(['files' => $results]);
 }
 
 // ACTION: INSTALL
 if ($action === 'install') {
     $path = get_target_path($target_file);
     if (!$path || !is_writable($path)) {
-        echo json_encode(['error' => 'File not writable or invalid.']);
-        exit;
+        out(['error' => 'File not writable or invalid.']);
     }
 
-    $content = file_get_contents($path);
-    if (strpos($content, 'gdpr/banner.php') !== false) {
-        echo json_encode(['error' => 'Already installed.']);
-        exit;
-    }
-
-    // Create Backup
-    if (!copy($path, $path . '.bak')) {
-        echo json_encode(['error' => 'Backup creation failed. Aborting.']);
-        exit;
-    }
-
-    // Determine injection code
+    $content = (string) file_get_contents($path);
     $rel_path = get_relative_gdpr_path($path);
+    if (strpos($content, $rel_path) !== false) {
+        out(['error' => 'Already installed.']);
+    }
+
+    // Backup in logs/install_backups (web-denied); never overwrite the first original
+    if (!is_dir($backup_dir) && !@mkdir($backup_dir, 0755, true) && !is_dir($backup_dir)) {
+        out(['error' => 'Backup creation failed. Aborting.']);
+    }
+    $bak = backup_path_for($path);
+    if (!is_file($bak) && !copy($path, $bak)) {
+        out(['error' => 'Backup creation failed. Aborting.']);
+    }
+
     $code = "\n<?php include_once __DIR__ . '/{$rel_path}'; ?>\n";
-
-    $injected = false;
-
-    // Strategy 1: Before </body>
-    if (strpos($content, '</body>') !== false) {
-        $content = str_replace('</body>', $code . '</body>', $content);
-        $injected = true;
+    $pos = strripos($content, '</body>');
+    if ($pos !== false) {
+        $content = substr($content, 0, $pos) . $code . substr($content, $pos);
     } else {
-        // Fallback: Append
         $content .= $code;
-        $injected = true;
     }
 
-    if ($injected) {
-        file_put_contents($path, $content);
-        echo json_encode(['success' => true]);
-    } else {
-        echo json_encode(['error' => 'Injection failed.']);
+    if (gdpr_atomic_write($path, $content)) {
+        out(['success' => true]);
     }
-    exit;
+    out(['error' => 'Injection failed.']);
 }
 
 // ACTION: RESTORE
 if ($action === 'restore') {
     $path = get_target_path($target_file);
-    $bak_path = $path . '.bak';
+    $bak = $path ? find_backup($path) : null;
 
-    if ($path && file_exists($bak_path) && is_writable($path)) {
-        if (copy($bak_path, $path)) {
-            echo json_encode(['success' => true]);
-        } else {
-            echo json_encode(['error' => 'Restore failed.']);
-        }
-    } else {
-        echo json_encode(['error' => 'Backup not found or file not writable.']);
+    if (!$path || !$bak || !is_writable($path)) {
+        out(['error' => 'Backup not found or file not writable.']);
     }
-    exit;
+    $orig = file_get_contents($bak);
+    if ($orig === false || !gdpr_atomic_write($path, $orig) || file_get_contents($path) !== $orig) {
+        out(['error' => 'Restore failed.']);
+    }
+    @unlink($bak);
+    out(['success' => true]);
 }
-?>
+
+out(['error' => 'Unknown action.']);

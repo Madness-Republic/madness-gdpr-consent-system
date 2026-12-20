@@ -1,12 +1,7 @@
 <?php
-session_start();
 include_once __DIR__ . '/../config.php';
-
-// Security check - Disabled to allow access from login screen for help
-// if (!isset($_SESSION['gdpr_admin_logged_in']) || $_SESSION['gdpr_admin_logged_in'] !== true) {
-//     header('Location: ../dashboard/index.php');
-//     exit;
-// }
+require_once __DIR__ . '/../dashboard/security.php';
+gdpr_require_login('redirect');
 
 $ui_lang = $_GET['lang'] ?? 'it';
 $lang_file = __DIR__ . "/../languages/$ui_lang.json";
@@ -15,7 +10,7 @@ if (!file_exists($lang_file))
 $t = json_decode(file_get_contents(__DIR__ . "/../languages/$ui_lang.json"), true);
 $guide = $t['guide'];
 if (!isset($gdpr_version))
-    $gdpr_version = trim(@file_get_contents(__DIR__ . '/../VERSION') ?: '1.3.0');
+    $gdpr_version = trim((string) @file_get_contents(__DIR__ . '/../VERSION'));
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo $ui_lang; ?>">
@@ -196,16 +191,19 @@ if (!isset($gdpr_version))
         <section class="card">
             <h2><span class="step-number">5</span> <?php echo $guide['step5_title']; ?></h2>
             <p><?php echo $guide['step5_desc']; ?></p>
-            <code>&lt;script type="text/plain" data-category="marketing"&gt;<br>&nbsp;&nbsp;// Your tracking code here (Pixel, etc.)<br>&lt;/script&gt;</code>
+            <code>&lt;script type="text/plain" data-category="marketing"&gt;<br>&nbsp;&nbsp;// ...<br>&lt;/script&gt;</code>
+            <div class="note">
+                <?php echo $guide['step5_note']; ?>
+            </div>
         </section>
 
         <section class="card">
             <h2><span class="step-number">6</span> <?php echo $guide['step6_title']; ?></h2>
             <p><?php echo $guide['step6_desc']; ?></p>
             <div class="note" style="border-color: #10b981; background: rgba(16, 185, 129, 0.1);">
-                Directory: <code><?php echo $gdpr_folder; ?>/logs/</code> <br>
-                Chmod: <code>755</code> / <code>775</code><br>
-                nginx: <code>location ^~ /<?php echo $gdpr_folder; ?>/logs/ { deny all; return 404; }</code>
+                <?php echo $guide['step6_dir']; ?> <code><?php echo $gdpr_folder; ?>/logs/</code> <br>
+                <?php echo $guide['step6_chmod']; ?> <code>755</code> / <code>775</code><br>
+                <?php echo $guide['step6_nginx']; ?> <code>location ^~ /<?php echo $gdpr_folder; ?>/logs/ { deny all; return 404; }</code>
             </div>
         </section>
 
@@ -233,7 +231,7 @@ if (!isset($gdpr_version))
         </section>
 
         <footer>
-            Madness GDPR Consent System v<?php echo $gdpr_version; ?> - <?php echo $guide['manual_subtitle']; ?>
+            Madness GDPR Consent System<?php echo $gdpr_version !== '' ? ' v' . htmlspecialchars($gdpr_version) : ''; ?> - <?php echo $guide['manual_subtitle']; ?>
         </footer>
     </div>
 </body>

@@ -1,14 +1,6 @@
 <?php
-session_start();
-include_once __DIR__ . '/../config.php';
-
-// Auth Check
-if (!isset($_SESSION['gdpr_admin_logged_in']) || $_SESSION['gdpr_admin_logged_in'] !== true) {
-    http_response_code(403);
-    echo json_encode(['error' => 'Unauthorized']);
-    exit;
-}
-
+require_once __DIR__ . '/security.php';
+gdpr_require_login('json');
 header('Content-Type: application/json');
 
 $repo = 'Madness-Republic/madness-gdpr-consent-system';
@@ -23,14 +15,23 @@ curl_setopt($ch, CURLOPT_URL, $github_version_url);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_USERAGENT, 'Madness-GDPR-Updater');
 curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-$remote_version = trim(curl_exec($ch));
+$remote_version = trim((string) curl_exec($ch));
 $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);
 
-if ($http_code !== 200 || empty($remote_version)) {
+if ($http_code !== 200 || $remote_version === '') {
     echo json_encode([
         'success' => false,
         'error' => 'Could not fetch remote version',
+        'local_version' => $local_version
+    ]);
+    exit;
+}
+
+if (!preg_match('/^\d+\.\d+\.\d+$/', $remote_version)) {
+    echo json_encode([
+        'success' => false,
+        'error' => 'Remote version has an invalid format',
         'local_version' => $local_version
     ]);
     exit;

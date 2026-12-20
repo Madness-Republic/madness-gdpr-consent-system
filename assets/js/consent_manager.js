@@ -41,6 +41,12 @@ class ConsentManager {
             this.migrateCookieDomain();
         }
 
+        // No valid choice (never made, expired, or discarded by a policy change):
+        // remove Google analytics/marketing cookies left over
+        if (!this.consent) {
+            this.clearDeniedCookies({ analytics: false, marketing: false });
+        }
+
         // ONLY initialize Google Consent Mode if consent already exists
         // This satisfies strict "Prior Consent" scanners (Basic Consent Mode)
         if (this.consent) {
@@ -142,7 +148,7 @@ class ConsentManager {
                 document.cookie = name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + (d ? '; domain=' + d : '');
             });
         };
-        const isAnalytics = (n) => n === '_ga' || n.indexOf('_ga_') === 0 || n === '_gid' || n === '_gat' || n.indexOf('_gat_') === 0;
+        const isAnalytics = (n) => n === '_ga' || n.indexOf('_ga_') === 0 || n === '_gid' || n === '_gat' || n.indexOf('_gat_') === 0 || n.indexOf('_gac_') === 0;
         const isMarketing = (n) => n.indexOf('_gcl_') === 0 || n === 'madness_gclid';
 
         document.cookie.split(';').forEach(c => {
@@ -277,6 +283,7 @@ class ConsentManager {
     sendConsentLog(prefs) {
         fetch((window.GDPR_ROOT || '/gdpr/') + 'log_consent.php', {
             method: 'POST',
+            keepalive: true, // the log survives a navigation right after the choice
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 consent_id: prefs.consent_id,
@@ -293,8 +300,9 @@ class ConsentManager {
         if (prefs.marketing) categories.push('marketing');
 
         categories.forEach(cat => {
-            const scripts = document.querySelectorAll(`script[type="text/plain"][data-category="${cat}"]`);
+            const scripts = document.querySelectorAll(`script[type="text/plain"][data-category="${cat}"]:not([data-gdpr-activated])`);
             scripts.forEach(script => {
+                script.setAttribute('data-gdpr-activated', '1');
                 // Create a replacement script
                 const newScript = document.createElement('script');
                 newScript.type = 'text/javascript';
@@ -309,7 +317,7 @@ class ConsentManager {
 
                 // Copy other attributes (e.g. ID, class)
                 Array.from(script.attributes).forEach(attr => {
-                    if (attr.name !== 'type' && attr.name !== 'data-category') {
+                    if (attr.name !== 'type' && attr.name !== 'data-category' && attr.name !== 'data-gdpr-activated') {
                         newScript.setAttribute(attr.name, attr.value);
                     }
                 });
@@ -597,6 +605,9 @@ class ConsentManager {
     start() {
         if (this.started) return;
         this.started = true;
+
+        // Scripts placed after the constructor ran (async embed) are parsed by now
+        if (this.consent) this.activateScripts(this.consent);
 
         if (!window.gdprTranslations) {
             console.error("GDPR Translations not loaded!");

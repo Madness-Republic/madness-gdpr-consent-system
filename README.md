@@ -2,25 +2,25 @@
 ![Version](https://img.shields.io/badge/version-1.4.5-orange.svg)
 ![Last Update](https://img.shields.io/github/last-commit/Madness-Republic/madness-gdpr-consent-system)
 
-Lightweight, dependency-free, and modular GDPR Cookie Consent system with multi-language support, Admin Panel, and Proof of Consent.
+Lightweight, dependency-free, and modular cookie consent module with multi-language support, Admin Panel, and a consent log.
 
 > [!IMPORTANT]
-> **LEGAL DISCLAIMER**: Use of this module does not automatically guarantee GDPR compliance. Compliance depends on the entire site configuration, privacy policy, and data handling practices. The author assumes NO responsibility for fines, damages, or disputes arising from the use of this software. Always consult with a legal expert.
+> **LEGAL DISCLAIMER**: Using this module alone does not make a site GDPR compliant. Compliance depends on the entire site configuration, privacy policy, and data handling practices. The author assumes NO responsibility for fines, damages, or disputes arising from the use of this software. Always consult with a legal expert.
 
 ## Features
-- **Strict Compliance (Basic Mode)**: Blocks Google Analytics and third-party scripts totally until explicit consent is given (satisfies Cookiebot/Iubenda scanners).
+- **Prior consent (Basic Mode)**: `gtag.js` (GA4, Google Ads) is loaded only after the matching consent. Other `<script>` tags marked `type="text/plain"` run only after consent (see the limits below).
 - **Google Ads Integration**: Built-in support for Google Ads (AW-...) alongside GA4.
 - **Branding Toggle**: Conditional display of system branding based on your license and preferences.
-- **Proof of Consent Logging**: Server-side CSV logging of consent actions (Timestamp, Masked IP, Consent ID) for legal compliance.
+- **Consent log**: server-side CSV log of consent actions (date/time, consent ID, masked IP, choices, browser user agent, site). These are pseudonymised personal data, not anonymous data.
 - **Auto-Installation**: One-click, name-agnostic banner injection for non-technical users. Automatically detects folder names and uses robust `__DIR__` based pathing.
-- **Equal Prominence UI**: Compliant design with identical "Accept" and "Reject" buttons to avoid "dark patterns".
-- **Google Consent Mode v2**: Full support for both Basic and Advanced GCM v2 signals.
-- **Generic Script Blocking**: Easily block any 3rd party script (Pixel, LinkedIn, etc.) using `type="text/plain"`.
+- **Equal Prominence UI**: identical "Accept" and "Reject" buttons, to avoid "dark patterns".
+- **Google Consent Mode v2 (Basic mode only)**: the module sends the consent signals and loads `gtag.js` only after consent. Advanced mode is not implemented; if the host page loads `gtag.js` itself, that page is responsible for its own Consent Mode.
+- **Generic Script Blocking**: block third-party `<script>` tags with `type="text/plain" data-category="..."` (limits below).
 - **Dynamic Language Support**: Multi-language support out of the box (IT, EN, ES, etc.).
 - **Admin Panel**: Full control over settings, styles, and policy content without touching code.
-- **System Self-Test**: Built-in tool to verify server environment, folder permissions, and security settings with one-click "Auto-Fix" for missing protections.
-- **Security Hardening**: Admin passwords are encrypted using Bcrypt (password_hash), and security warnings alert admins if they are using default credentials.
-- **Apache License 2.0**: Open-source license that provides stronger legal protection and explicit indemnity for the author.
+- **System Self-Test**: built-in tool that checks the server environment, folder permissions and security settings, and tests the `logs/` protection with a real HTTP request (403/404 = protected, 200 = public, anything else = could not verify).
+- **Dashboard security**: there is no default password; only a `password_hash()` hash in `config.php`. CSRF tokens on every action, session cookie HttpOnly and SameSite=Strict, session timeout, login blocked for 15 minutes after 5 failed attempts per IP, password change needs the current password and at least 10 characters. The install guide and the technical documentation are visible only after login.
+- **Apache License 2.0**: permissive license with a patent grant and no-warranty / limitation-of-liability clauses (read the `LICENSE` file).
 - **Universal Integration**: Automatically handles paths to work from root or subdirectories (e.g., `/pixelwall/`). Supports custom Privacy Policy paths via configuration.
 
 📄 **[Read Technical & Compliance Specs](TECHNICAL_SPECS.md)**
@@ -31,8 +31,11 @@ Lightweight, dependency-free, and modular GDPR Cookie Consent system with multi-
 1. Create a folder named `gdpr` in your website's root directory and upload all the repository files into it.
    *Note: The system is designed to run from within the `/gdpr/` directory.*
 2. Ensure `gdpr/logs/` has write permissions (chmod 755/775).
-3. Access the Admin Panel at yourdomain.com/gdpr/dashboard/index.php (Default password: `password`).
-    *   *Security Note: Change the password immediately in settings.*
+3. Create the admin password (there is no default one). Copy `config.php.sample` to `config.php` if it is missing, then on the server run:
+   ```bash
+   php -r 'echo password_hash("NEW-PASSWORD", PASSWORD_DEFAULT), PHP_EOL;'
+   ```
+   and put the result in `config.php` as `$gdpr_admin_pass = '<hash>';`. The same procedure recovers a lost password. Then open the Admin Panel at yourdomain.com/gdpr/dashboard/index.php.
 4. Configure your settings (Company info, GA4 ID, Google Ads ID, Enabled Languages).
 5. **Integrate the Banner**:
    *   **Option A (Automatic)**: In the Admin Dashboard, look for the "Auto Installation" card. Click **Scan Site**, choose the file where you want to inject the banner (usually `footer.php`), and click **Install**.
@@ -40,7 +43,8 @@ Lightweight, dependency-free, and modular GDPR Cookie Consent system with multi-
        ```php
        <?php include_once 'gdpr/banner.php'; ?>
        ```
-6. **Run System Check**: Login to the dashboard, go to the top bar, and click **🔍 System Check**. Fix any reported errors (red marks) to ensure logs are protected and writable.
+6. **Run System Check**: Login to the dashboard, go to the top bar, and click **🔍 System Check**. Fix any reported errors (red marks). The check must show the `logs/` folder writable and not downloadable from the web.
+7. **Protect `logs/`**: on Apache the `.htaccess` in `logs/` is enough. On nginx `.htaccess` does nothing: add to the vhost `location ^~ /gdpr/logs/ { deny all; }` (adapt the path) and run the System Check again.
 
 ### WordPress Integration
 The module works perfectly with WordPress. Since it is not a plugin, you need to install it manually:
@@ -60,12 +64,13 @@ The module works perfectly with WordPress. Since it is not a plugin, you need to
 ## Usage
 
 ### Third-Party Script Blocking
-For scripts that don't support Consent Mode (like Facebook Pixel), modify the tag:
+For other third-party scripts, modify the tag:
 ```html
 <script type="text/plain" data-category="marketing">
   // Your tracking code
 </script>
 ```
+**Limits:** this only covers `<script>` tags (inline or external). `<noscript>` pixels, `<img>` pixels, `<iframe>` and `preload`/`prefetch` are not blocked: remove them or handle them separately. If the site loads Google Analytics / Google Ads itself, remove that code: the module loads `gtag.js` after consent, and a `gtag.js` loaded by the page is outside the module's control.
 
 ### App Integration (embed.js)
 For apps that cannot include `banner.php` (e.g. a Next.js app on a subdomain):
@@ -122,16 +127,16 @@ The admin panel (`gdpr/dashboard/index.php`) allows you to:
 4.  The system will automatically detect the new language. Go to the **Admin Dashboard** and select it in the "Enabled Languages" section.
 
 ### Proof of Consent
-Consent logs are stored daily in `gdpr/logs/` as CSV files. These logs are protected by an `.htaccess` file and contain anonymized data to prove compliance during audits.
+Consent logs are stored daily in `gdpr/logs/` as CSV files. They contain date/time, consent ID, IP with the last part masked (IPv4 last octet; IPv6 keeps the first 48 bits), the choices, the browser user agent and the site. These are **pseudonymised personal data, not anonymous data**: mention them in your privacy policy. On Apache the `.htaccess` in `logs/` protects them; on nginx add the `location ^~ /gdpr/logs/ { deny all; }` rule. The module never deletes the logs automatically: how long to keep them is the owner's decision.
 
 ### Policy Templates Warning
 > [!WARNING]
 > The HTML templates provided in the `gdpr/content/` folder (Privacy & Cookie Policy) are **generic examples** only. You **must** review, edit, and validate them with your legal counsel to ensure they accurately reflect your specific data treatments and local regulations.
 
 ## CSS Customization
-The system uses CSS variables. You can override them in your main CSS:
+The system uses CSS variables. Override them on `body` or `#gdpr-root` (not on `:root`: the admin colours are injected as `:root:root` and win over a plain `:root` rule):
 ```css
-:root {
+body {
     --gdpr-primary: #f09100;
     --gdpr-btn-accept-1: #f09100;
     --gdpr-btn-accept-2: #ff4d4d;
@@ -140,7 +145,18 @@ The system uses CSS variables. You can override them in your main CSS:
 
 ## Update Log
 
-### v1.4.5 (Latest) - System Check, Updater and Docs
+### v1.4.6 (Latest) - Security Fixes from External Review
+- **No default password**: the admin password exists only in `config.php`. The login page explains how to create or reset it on the server (`php -r 'echo password_hash(...)'`).
+- **Dashboard hardening**: CSRF token on every action (logout is now a POST), session cookie `HttpOnly` and `SameSite=Strict`, new session id at login, idle and maximum session time, login blocked for 15 minutes after 5 wrong passwords, password change needs the current password and at least 10 characters and closes the other sessions.
+- **No code injection in `config.php`**: every saved value goes through `var_export()`, languages are limited to the existing files, and colours, IDs, email, privacy URL, cookie duration and opacity are checked on the server (invalid values keep the previous ones). `config.php` and policies are written atomically.
+- **Consent log**: only valid consent IDs and known categories are accepted (max 4 KB), values that a spreadsheet would read as formulas are neutralised, IPv6 masking fixed (first 48 bits), file lock on write. The browser sends the log with `keepalive`.
+- **Consent runtime**: leftover Google cookies (`_ga`, `_gcl_`, `_gac_`...) are removed when there is no valid consent; `text/plain` scripts later in the page are activated once at DOM ready.
+- **Auto install**: path check fixed, module files and `config.php` refused, backups moved to `logs/install_backups/`.
+- **Updater**: POST + CSRF, https only, size and time limits, zip entries checked before extraction, every copy checked, last 3 backups kept.
+- **System Check**: only 401/403/404/410 count as protected; other answers are reported as not verifiable; the fix is re-tested.
+- **Docs**: install guide and preview only after login; Basic Consent Mode only; logs described as pseudonymised personal data; script blocking limits; neutral licence wording; `config.php.sample` and policy templates without real data, Facebook Pixel or the community section.
+
+### v1.4.5 - System Check, Updater and Docs
 - **Real log protection test**: the System Check writes a probe file in `logs/`, tries to download it over HTTP and deletes it. The old check only looked for `logs/.htaccess`, which protects nothing on nginx. The fix hint includes the nginx rule.
 - **Updater fixed**: update check and download use the `main` branch (they pointed to a `master` branch that does not exist). Before overwriting, the package is checked (it must contain the module and a newer version) and the current files are zipped to `logs/backup_before_<version>_<date>.zip`. `config.php`, `logs/` and `content/` are still never overwritten.
 - **Installation guide and technical documentation** updated to v1.4: X close, Google tags only after consent, colours as defaults, nginx protection, apps and subdomains (`embed.js`), policy updates and re-consent, log retention left to the controller.
@@ -229,4 +245,3 @@ The system uses CSS variables. You can override them in your main CSS:
 - Initial release.
 - Core cookie consent logic & GCM v2 support.
 - JSON-based multi-language support.
-port.

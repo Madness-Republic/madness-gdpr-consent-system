@@ -1,11 +1,7 @@
 <?php
-session_start();
 include_once __DIR__ . '/../config.php';
-// Security check: only logged in admins can see this
-if (!isset($_SESSION['gdpr_admin_logged_in']) || $_SESSION['gdpr_admin_logged_in'] !== true) {
-    header('Location: ../dashboard/index.php');
-    exit;
-}
+require_once __DIR__ . '/../dashboard/security.php';
+gdpr_require_login('redirect');
 
 $ui_lang = $_GET['lang'] ?? 'it';
 $lang_file = __DIR__ . "/../languages/$ui_lang.json";
@@ -14,7 +10,7 @@ if (!file_exists($lang_file))
 $t = json_decode(file_get_contents(__DIR__ . "/../languages/$ui_lang.json"), true);
 $tech = $t['tech'];
 if (!isset($gdpr_version))
-    $gdpr_version = trim(@file_get_contents(__DIR__ . '/../VERSION') ?: '1.3.0');
+    $gdpr_version = trim((string) @file_get_contents(__DIR__ . '/../VERSION'));
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo $ui_lang; ?>">
@@ -150,8 +146,8 @@ if (!isset($gdpr_version))
             </h1>
             <div class="note"
                 style="border-color: #ef4444; background: rgba(239, 68, 68, 0.1); text-align: left; margin-top: 30px;">
-                <strong><?php echo $guide['legal_disclaimer_title']; ?></strong>
-                <?php echo $tech['legal_disclaimer_tech'] ?? 'This document and module are for technical reference only. Compliance must be verified by a legal professional.'; ?>
+                <strong><?php echo $tech['legal_disclaimer_title']; ?></strong>
+                <?php echo $tech['legal_disclaimer_tech']; ?>
             </div>
             <p style="color: var(--text-dim);">
                 <?php echo $tech['intro']; ?>
@@ -192,9 +188,7 @@ if (!isset($gdpr_version))
                 <?php echo $tech['gcm_adv']; ?>
             </div>
             <p style="font-size: 0.9rem; font-style: italic;">
-                Questo permette la conformità con il Digital Markets Act (DMA) e assicura che Google riceva i segnali di
-                autorizzazione corretti per le finalità <code>ad_storage</code>, <code>analytics_storage</code>,
-                <code>ad_user_data</code> e <code>ad_personalization</code>.
+                <?php echo $tech['gcm_note']; ?>
             </p>
         </section>
 
@@ -234,6 +228,9 @@ if (!isset($gdpr_version))
             <p>
                 <?php echo $tech['generic_desc'] ?? ''; ?>
             </p>
+            <div class="tech-box">
+                <?php echo $tech['generic_limits']; ?>
+            </div>
         </section>
 
         <!-- Section 6: Security & Licensing -->
@@ -247,11 +244,13 @@ if (!isset($gdpr_version))
                 <li><?php echo $tech['security_li1']; ?></li>
                 <li><?php echo $tech['security_li2']; ?></li>
                 <li><?php echo $tech['security_li3']; ?></li>
+                <li><?php echo $tech['security_li4']; ?></li>
+                <li><?php echo $tech['security_li5']; ?></li>
             </ul>
         </section>
 
         <footer>
-            Madness GDPR Consent System v<?php echo $gdpr_version; ?> -
+            Madness GDPR Consent System<?php echo $gdpr_version !== '' ? ' v' . htmlspecialchars($gdpr_version) : ''; ?> -
             <?php echo $tech['tech_subtitle'] ?? 'Technical Specs'; ?>
         </footer>
     </div>
