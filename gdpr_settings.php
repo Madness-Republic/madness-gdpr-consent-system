@@ -27,7 +27,7 @@ if (!function_exists('gdpr_public_settings')) {
         }
         // Relative: no scheme, no protocol-relative, no control chars or backslashes
         if (!preg_match('#^[a-z][a-z0-9+.-]*:#i', $value) && strpos($value, '//') !== 0 &&
-            !preg_match('#[\x00-\x1f\\]#', $value)) {
+            !preg_match('#[\x00-\x1f\x7f\\\\]#', $value)) {
             return $value;
         }
         return $default;

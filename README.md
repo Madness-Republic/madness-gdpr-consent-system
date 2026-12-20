@@ -145,7 +145,10 @@ body {
 
 ## Update Log
 
-### v1.4.6 (Latest) - Security Fixes from External Review
+### v1.4.7 (Latest) - Privacy URL Check Fixed
+- **Regex fixed in `gdpr_settings.php`**: the pattern that rejects control characters and backslashes in the privacy URL was invalid (`\\]` inside single quotes became `\]`), so PHP logged a warning on every page and the check was skipped. Every literal regex in the PHP code now compiles.
+
+### v1.4.6 - Security Fixes from External Review
 - **No default password**: the admin password exists only in `config.php`. The login page explains how to create or reset it on the server (`php -r 'echo password_hash(...)'`).
 - **Dashboard hardening**: CSRF token on every action (logout is now a POST), session cookie `HttpOnly` and `SameSite=Strict`, new session id at login, idle and maximum session time, login blocked for 15 minutes after 5 wrong passwords, password change needs the current password and at least 10 characters and closes the other sessions.
 - **No code injection in `config.php`**: every saved value goes through `var_export()`, languages are limited to the existing files, and colours, IDs, email, privacy URL, cookie duration and opacity are checked on the server (invalid values keep the previous ones). `config.php` and policies are written atomically.
