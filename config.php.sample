@@ -12,7 +12,8 @@ $gdpr_ga4_id = 'G-XXXXXXXX'; // Google Analytics 4 Measurement ID
 $gdpr_google_ads_id = 'AW-XXXXXXXXX'; // Google Ads Measurement ID
 $gdpr_cookie_duration = 180; // Days
 $gdpr_default_lang = 'it';
-$gdpr_privacy_url = 'privacy.php';
+$gdpr_privacy_url = '/privacy.php';
+$gdpr_policy_date = ''; // YYYY-MM-DD: date shown in the policy; changing it asks consent again
 $gdpr_enable_branding = true; // Show 'Madness' Branding
 $gdpr_enabled_languages = ['it', 'en'];
 

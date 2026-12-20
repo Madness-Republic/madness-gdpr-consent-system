@@ -2,6 +2,8 @@
     "language_name": "Italiano",
     "banner_title": "Prendiamo sul serio la tua Privacy",
     "banner_text": "Utilizziamo cookie per migliorare la tua esperienza, analizzare il traffico e personalizzare i contenuti. Leggi la <a href='{{privacy_url}}' style='color: #fff; text-decoration: underline;'>Cookie Policy</a>. Puoi accettare tutti i cookie, rifiutarli o gestire le tue preferenze.",
+    "banner_close_note": "Chiudendo il banner con la X continui solo con i cookie tecnici.",
+    "btn_close_banner": "Chiudi senza accettare",
     "btn_accept": "Accetta Tutti",
     "btn_reject": "Solo Necessari",
     "btn_customize": "Personalizza",

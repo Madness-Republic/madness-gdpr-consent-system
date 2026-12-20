@@ -14,23 +14,36 @@ if (!file_exists(__DIR__ . "/content/policy_$lang.html")) {
 // Load Template
 $template = file_exists(__DIR__ . "/content/policy_$lang.html") ? file_get_contents(__DIR__ . "/content/policy_$lang.html") : "Policy template not found for $lang.";
 
+// Date of the policy: $gdpr_policy_date (YYYY-MM-DD) in config.php, otherwise the
+// last modification of the template. Never "today", which would misstate the version.
+$policy_ts = false;
+if (!empty($gdpr_policy_date)) {
+    $policy_ts = strtotime($gdpr_policy_date);
+}
+if (!$policy_ts && file_exists(__DIR__ . "/content/policy_$lang.html")) {
+    $policy_ts = filemtime(__DIR__ . "/content/policy_$lang.html");
+}
+if (!$policy_ts) {
+    $policy_ts = time();
+}
+
 // Dynamic Replacements
 $replacements = [
     '{{company_name}}' => $gdpr_company_name,
     '{{company_address}}' => $gdpr_company_address,
     '{{company_vat}}' => $gdpr_company_vat,
     '{{company_email}}' => $gdpr_company_email,
-    '{{last_updated}}' => date('d F Y')
+    '{{last_updated}}' => date('d F Y', $policy_ts)
 ];
 
 // Localize Date based on common patterns
-// We could load this from language files too in the future.
+$month = date('F', $policy_ts);
 if ($lang === 'it') {
-    $mesi = ['January' => 'Gennaio', 'February' => 'Febbraio', 'March' => 'Marzo', 'April' => 'Aprile', 'May' => 'Maggio', 'June' => 'Giugno', 'July' => 'Luglio', 'August' => 'Agosto', 'September' => 'Settembre', 'October' => 'Ottobre', 'November' => 'Novembre', 'December' => 'Dicembre'];
-    $replacements['{{last_updated}}'] = date('d ') . $mesi[date('F')] . date(' Y');
+    $mesi = ['January' => 'gennaio', 'February' => 'febbraio', 'March' => 'marzo', 'April' => 'aprile', 'May' => 'maggio', 'June' => 'giugno', 'July' => 'luglio', 'August' => 'agosto', 'September' => 'settembre', 'October' => 'ottobre', 'November' => 'novembre', 'December' => 'dicembre'];
+    $replacements['{{last_updated}}'] = date('j', $policy_ts) . ' ' . $mesi[$month] . ' ' . date('Y', $policy_ts);
 } elseif ($lang === 'es') {
-    $meses = ['January' => 'Enero', 'February' => 'Febrero', 'March' => 'Marzo', 'April' => 'Abril', 'May' => 'Mayo', 'June' => 'Junio', 'July' => 'Julio', 'August' => 'Agosto', 'September' => 'Septiembre', 'October' => 'Octubre', 'November' => 'Noviembre', 'December' => 'Diciembre'];
-    $replacements['{{last_updated}}'] = date('d ') . 'de ' . $meses[date('F')] . 'de ' . date(' Y');
+    $meses = ['January' => 'enero', 'February' => 'febrero', 'March' => 'marzo', 'April' => 'abril', 'May' => 'mayo', 'June' => 'junio', 'July' => 'julio', 'August' => 'agosto', 'September' => 'septiembre', 'October' => 'octubre', 'November' => 'noviembre', 'December' => 'diciembre'];
+    $replacements['{{last_updated}}'] = date('j', $policy_ts) . ' de ' . $meses[$month] . ' de ' . date('Y', $policy_ts);
 }
 
 // Apply

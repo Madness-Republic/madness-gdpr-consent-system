@@ -15,12 +15,19 @@ The system natively implements Google Consent Mode v2 in **Basic Mode**:
 
 > The tracking script is completely blocked at the source and only loaded *after* consent. This ensures that no data (not even anonymous pings) is sent before acceptance, meeting the most restrictive compliance requirements.
 
+Since v1.3.5 each tag follows its own category: GA4 is configured only with **Analytics** consent and Google Ads only with **Marketing** consent, so a denied category never receives cookieless pings, even when the other one is granted.
+
+**Exception:** if the host page already loads `gtag.js` by itself, the module does not inject or configure any tag and only sends the consent signals; the host page is then responsible for its own Consent Mode (basic or advanced).
+
 This ensures compliance with the **Digital Markets Act (DMA)** and guarantees that Google receives the correct authorization signals for `ad_storage`, `analytics_storage`, `ad_user_data`, and `ad_personalization` purposes.
 
 ## 3. Implementation Details
 - **Storage:** Preferences are saved in a local, first-party cookie (`madness_gdpr_consent`) with a configurable duration (default 180 days).
 - **Events:** The custom JavaScript event `gdpr-consent-updated` is triggered whenever the consent state changes, allowing other scripts to react.
 - **Script Blocking:** The system blocks the execution of tracking scripts (e.g., GA4) until it receives a positive consent signal.
+- **Close (X):** the banner has an X in the top-right corner with a visible notice; closing it keeps the default (only technical cookies) and is recorded like a rejection, so the banner does not come back before the cookie expires (Garante, cookie guidelines of 10/06/2021, par. 7.1).
+- **Withdrawal:** when a category is denied or withdrawn, the Google cookies already written for it (`_ga`, `_ga_*`, `_gid`, `_gat*` for Analytics; `_gcl_*`, `madness_gclid` for Marketing) are deleted.
+- **Policy version:** when `$gdpr_policy_date` (YYYY-MM-DD) is set in `config.php`, it is shown as the policy date, stored in the consent cookie and in the log, and the banner is shown again when it changes. Saving a changed policy text from the dashboard updates it automatically. Without it, the policy shows the template's last modification date and choices are not versioned.
 
 ## 4. Proof of Consent Logging
 The system generates a unique **Consent ID** for every action and logs it to secure server-side CSV files (`gdpr/logs/`). 

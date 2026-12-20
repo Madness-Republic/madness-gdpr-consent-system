@@ -190,6 +190,7 @@ if (!isset($gdpr_cookie_duration)) $gdpr_cookie_duration = 180;
 if (!isset($gdpr_default_lang)) $gdpr_default_lang = 'it';
 if (!isset($gdpr_privacy_url)) $gdpr_privacy_url = 'privacy.php';
 if (!isset($gdpr_enable_branding)) $gdpr_enable_branding = true;
+if (!isset($gdpr_policy_date)) $gdpr_policy_date = '';
 
 // Default Colors
 if (!isset($gdpr_col_primary)) $gdpr_col_primary = '#f09100';
@@ -259,7 +260,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
 
         // Save Policies (if posted)
         if (isset($_POST["policy_$lang"])) {
-            file_put_contents(__DIR__ . "/../content/policy_$lang.html", $_POST["policy_$lang"]);
+            $policy_file = __DIR__ . "/../content/policy_$lang.html";
+            $old_policy = file_exists($policy_file) ? file_get_contents($policy_file) : '';
+            if ($old_policy !== $_POST["policy_$lang"]) {
+                // New policy text = new date and new version: visitors are asked again
+                $gdpr_policy_date = date('Y-m-d');
+            }
+            file_put_contents($policy_file, $_POST["policy_$lang"]);
         }
     }
 
@@ -279,6 +286,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
     $config_content .= "\$gdpr_cookie_duration = $c_dur; // Days\n";
     $config_content .= "\$gdpr_default_lang = " . var_export($d_lang, true) . ";\n";
     $config_content .= "\$gdpr_privacy_url = " . var_export($p_url, true) . ";\n";
+    $config_content .= "\$gdpr_policy_date = " . var_export((string) $gdpr_policy_date, true) . "; // YYYY-MM-DD: date shown in the policy; changing it asks consent again\n";
     $config_content .= "\$gdpr_enable_branding = " . var_export($en_branding, true) . "; // Show 'Madness' Branding\n";
 
     $config_content .= "\$gdpr_enabled_languages = " . var_export($enabled_langs, true) . ";\n\n";

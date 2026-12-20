@@ -43,6 +43,40 @@
     }
 }
 
+/* Close (X): same effect as "Only necessary" (Garante 10/06/2021, par. 7.1) */
+.gdpr-banner-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--gdpr-text);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.gdpr-banner-close:hover,
+.gdpr-banner-close:focus-visible {
+    background: rgba(255, 255, 255, 0.12);
+    outline: 2px solid var(--gdpr-primary);
+    outline-offset: 1px;
+}
+
+.gdpr-banner .gdpr-text h3 {
+    padding-right: 36px;
+}
+
+.gdpr-text p.gdpr-close-note {
+    font-size: 0.75rem;
+    opacity: 0.85;
+    margin-top: 6px;
+}
+
 .gdpr-content {
     display: flex;
     flex-direction: column;

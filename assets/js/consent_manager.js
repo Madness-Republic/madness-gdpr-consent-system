@@ -13,7 +13,15 @@ class ConsentManager {
 
         this.cookieName = 'madness_gdpr_consent';
         this.cookieDuration = this.config.cookie_duration; // days
+        this.policyVersion = this.config.policy_version || '';
+        this.configuredTags = {};
         this.consent = this.getStoredConsent();
+
+        // Policy changed since the stored choice: ask again (Garante 10/06/2021).
+        // Versioning is active only when $gdpr_policy_date is set in config.php.
+        if (this.consent && this.policyVersion && this.consent.policy_version !== this.policyVersion) {
+            this.consent = null;
+        }
 
         // ONLY initialize Google Consent Mode if consent already exists
         // This satisfies strict "Prior Consent" scanners (Basic Consent Mode)
@@ -45,51 +53,85 @@ class ConsentManager {
         function gtag() { dataLayer.push(arguments); }
         window.gtag = gtag;
 
-        if (!this.consent) {
-            // Default state: Denied
-            gtag('consent', 'default', {
-                'ad_storage': 'denied',
-                'ad_user_data': 'denied',
-                'ad_personalization': 'denied',
-                'analytics_storage': 'denied',
-                'wait_for_update': 500
-            });
-        } else {
-            // Restore saved state
-            this.updateGCM(this.consent);
-        }
+        // Default state: Denied (always set first, then restored or updated)
+        gtag('consent', 'default', {
+            'ad_storage': 'denied',
+            'ad_user_data': 'denied',
+            'ad_personalization': 'denied',
+            'analytics_storage': 'denied',
+            'wait_for_update': 500
+        });
 
         gtag('js', new Date());
 
-        // If consent already exists for analytics, load the script immediately
-        if (this.consent && this.consent.analytics) {
-            this.loadGtagScript();
+        // Restore saved state (also loads the tags of the granted categories)
+        if (this.consent) {
+            this.updateGCM(this.consent);
         }
     }
 
-    // Actual script injection (Only after consent or if already granted)
-    loadGtagScript() {
-        if (document.getElementById('gdpr-gtag-script')) return;
+    // Script injection and tag configuration, per category:
+    // GA4 only with Analytics consent, Google Ads only with Marketing consent,
+    // so a denied category never receives cookieless pings.
+    loadGtagScript(prefs) {
+        if (!prefs) return;
         const ga4Id = this.config.ga4_id;
         const adsId = this.config.google_ads_id;
-        if (!ga4Id && !adsId) return;
+        const wantGa4 = !!(ga4Id && prefs.analytics);
+        const wantAds = !!(adsId && prefs.marketing);
+        if (!wantGa4 && !wantAds) return;
 
-        const mainId = ga4Id || adsId;
-        const script = document.createElement('script');
-        script.id = 'gdpr-gtag-script';
-        script.async = true;
-        script.src = `https://www.googletagmanager.com/gtag/js?id=${mainId}`;
-        document.head.appendChild(script);
+        // The host page loads and configures gtag.js by itself: leave its tags alone.
+        if (document.querySelector('script[src*="googletagmanager.com/gtag/js"]:not(#gdpr-gtag-script)')) return;
 
-        if (ga4Id) {
+        if (!document.getElementById('gdpr-gtag-script')) {
+            const script = document.createElement('script');
+            script.id = 'gdpr-gtag-script';
+            script.async = true;
+            script.src = `https://www.googletagmanager.com/gtag/js?id=${wantGa4 ? ga4Id : adsId}`;
+            document.head.appendChild(script);
+        }
+
+        if (wantGa4 && !this.configuredTags.ga4) {
             window.gtag('config', ga4Id, {
                 'anonymize_ip': true,
                 'cookie_flags': 'SameSite=Lax;Secure'
             });
+            this.configuredTags.ga4 = true;
         }
 
-        if (adsId) {
+        if (wantAds && !this.configuredTags.ads) {
             window.gtag('config', adsId);
+            this.configuredTags.ads = true;
+        }
+    }
+
+    // Remove Google cookies of the categories that are not (or no longer) granted
+    clearDeniedCookies(prefs) {
+        const host = window.location.hostname;
+        const parts = host.split('.');
+        const domains = ['', host, '.' + host];
+        for (let i = 1; i < parts.length - 1; i++) {
+            domains.push('.' + parts.slice(i).join('.'));
+        }
+        const expire = (name) => {
+            domains.forEach(d => {
+                document.cookie = name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + (d ? '; domain=' + d : '');
+            });
+        };
+        const isAnalytics = (n) => n === '_ga' || n.indexOf('_ga_') === 0 || n === '_gid' || n === '_gat' || n.indexOf('_gat_') === 0;
+        const isMarketing = (n) => n.indexOf('_gcl_') === 0 || n === 'madness_gclid';
+
+        document.cookie.split(';').forEach(c => {
+            const name = c.trim().split('=')[0];
+            if (!name) return;
+            if ((!prefs.analytics && isAnalytics(name)) || (!prefs.marketing && isMarketing(name))) {
+                expire(name);
+            }
+        });
+
+        if (!prefs.marketing) {
+            try { localStorage.removeItem('madness_gclid'); } catch (e) { /* storage unavailable */ }
         }
     }
 
@@ -130,11 +172,17 @@ class ConsentManager {
 
     // Save consent to cookie and update GCM
     saveConsent(preferences) {
+        const previousId = this.consent && this.consent.consent_id;
         this.consent = preferences;
 
-        // Ensure Consent ID exists
+        // Ensure Consent ID exists (kept across changes of the same choice)
         if (!this.consent.consent_id) {
-            this.consent.consent_id = this.generateUUID();
+            this.consent.consent_id = previousId || this.generateUUID();
+        }
+
+        // Policy version shown when the choice was made (also stored in the consent log)
+        if (this.policyVersion) {
+            this.consent.policy_version = this.policyVersion;
         }
 
         const json = encodeURIComponent(JSON.stringify(this.consent));
@@ -149,6 +197,7 @@ class ConsentManager {
         // Ensure GCM is initialized before update
         this.initGoogleConsentMode();
         this.updateGCM(preferences);
+        this.clearDeniedCookies(preferences); // Withdrawal: drop cookies already written
         this.activateScripts(preferences); // Activate generic scripts
         this.sendConsentLog(this.consent); // Send Proof of Consent
 
@@ -217,10 +266,8 @@ class ConsentManager {
 
         window.gtag('consent', 'update', gcmState);
 
-        // If analytics or marketing granted, ensure script is loaded
-        if (prefs.analytics || prefs.marketing) {
-            this.loadGtagScript();
-        }
+        // Load and configure only the tags of the granted categories
+        this.loadGtagScript(prefs);
 
         console.log("GCM Updated:", gcmState);
     }
@@ -321,6 +368,12 @@ class ConsentManager {
         setText('btn-accept', t.btn_accept);
         setText('btn-reject', t.btn_reject);
         setText('btn-customize', t.btn_customize);
+        setText('gdpr-close-note', t.banner_close_note);
+        const closeBannerBtn = document.getElementById('btn-close-banner');
+        if (closeBannerBtn && t.btn_close_banner) {
+            closeBannerBtn.setAttribute('aria-label', t.btn_close_banner);
+            closeBannerBtn.setAttribute('title', t.btn_close_banner);
+        }
 
         // Modal Texts
         setText('modal-title', replacePlaceholders(t.modal_title));
@@ -377,6 +430,12 @@ document.addEventListener('DOMContentLoaded', () => {
     setText('btn-accept', t.btn_accept);
     setText('btn-reject', t.btn_reject);
     setText('btn-customize', t.btn_customize); // Link or button
+    setText('gdpr-close-note', t.banner_close_note);
+    const closeBannerBtn = document.getElementById('btn-close-banner');
+    if (closeBannerBtn && t.btn_close_banner) {
+        closeBannerBtn.setAttribute('aria-label', t.btn_close_banner);
+        closeBannerBtn.setAttribute('title', t.btn_close_banner);
+    }
 
     // Modal Texts
     setText('modal-title', replacePlaceholders(t.modal_title));
@@ -392,6 +451,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // Event Listeners
     document.getElementById('btn-accept').addEventListener('click', () => window.ConsentManager.acceptAll());
     document.getElementById('btn-reject').addEventListener('click', () => window.ConsentManager.rejectAll());
+    // X: closes the banner keeping the default (no non-technical cookies), recorded like a rejection
+    if (closeBannerBtn) closeBannerBtn.addEventListener('click', () => window.ConsentManager.rejectAll());
 
     // Customize / Modal
     const modal = document.getElementById('gdpr-modal-overlay');

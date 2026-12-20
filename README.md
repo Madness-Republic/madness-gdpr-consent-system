@@ -1,5 +1,5 @@
 # Madness GDPR Consent System
-![Version](https://img.shields.io/badge/version-1.3.4-orange.svg)
+![Version](https://img.shields.io/badge/version-1.3.5-orange.svg)
 ![Last Update](https://img.shields.io/github/last-commit/Madness-Republic/madness-gdpr-consent-system)
 
 Lightweight, dependency-free, and modular GDPR Cookie Consent system with multi-language support, Admin Panel, and Proof of Consent.
@@ -103,7 +103,14 @@ The system uses CSS variables. You can override them in your main CSS:
 
 ## Update Log
 
-### v1.3.4 (Latest) - Dashboard & Deployment Optimization
+### v1.3.5 (Latest) - Consent Compliance Fixes
+- **Close (X) on the banner**: closes without consent (only technical cookies), with a notice in the banner, as required by the Italian Garante cookie guidelines (10/06/2021).
+- **Per-category tags**: GA4 loads only with Analytics consent, Google Ads only with Marketing consent: no cookieless pings for a denied category. If the host page loads `gtag.js` itself, the module leaves its tags alone.
+- **Real withdrawal**: denying or withdrawing a category deletes the Google cookies already written for it.
+- **Policy date and version**: new `$gdpr_policy_date` setting; the policy no longer shows today's date as "last updated", and a new date asks visitors for consent again. The version is saved in the consent cookie and in the log.
+- **Same Consent ID**: changes of preferences keep the visitor's Consent ID, so the log shows the history of one choice.
+
+### v1.3.4 - Dashboard & Deployment Optimization
 - **UI Configuration**: Added Google Ads ID and Branding Toggle directly in the Admin Dashboard.
 - **Improved Auto-Installer**: Re-engineered the installation script to be name-agnostic (automatically detects the GDPR folder name) and uses more robust PHP inclusion logic (`__DIR__`).
 - **Standardized Sample**: Cleaned up `config.php.sample` to reflect the latest standard configuration.

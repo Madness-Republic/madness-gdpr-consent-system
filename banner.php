@@ -98,6 +98,7 @@ foreach ($enabled_langs as $lang) {
         cookie_duration: <?php echo $gdpr_cookie_duration; ?>,
         default_lang: '<?php echo $gdpr_default_lang; ?>',
         privacy_url: '<?php echo $gdpr_final_privacy_url; ?>',
+        policy_version: <?php echo json_encode((string) ($gdpr_policy_date ?? '')); ?>,
         texts: {
             <?php
             $first = true;
@@ -121,11 +122,13 @@ foreach ($enabled_langs as $lang) {
         </script>
 
         <div id="gdpr-banner" class="gdpr-banner">
+            <button type="button" id="btn-close-banner" class="gdpr-banner-close" aria-label="Close">&times;</button>
             <div class="gdpr-content">
                 <div class="gdpr-text">
                     <h3 id="gdpr-title">Privacy</h3>
                     <p id="gdpr-text">This website uses cookies. <a href="<?php echo $gdpr_final_privacy_url; ?>"
                             style="color: var(--gdpr-accent); text-decoration: underline;">Privacy Policy</a></p>
+                    <p id="gdpr-close-note" class="gdpr-close-note">Closing this banner with the X keeps only technical cookies.</p>
                 </div>
                 <div class="gdpr-actions">
                     <button id="btn-accept" class="gdpr-btn gdpr-btn-accept">Accept</button>
