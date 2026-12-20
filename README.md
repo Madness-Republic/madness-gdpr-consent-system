@@ -1,5 +1,5 @@
 # Madness GDPR Consent System
-![Version](https://img.shields.io/badge/version-1.4.0-orange.svg)
+![Version](https://img.shields.io/badge/version-1.4.1-orange.svg)
 ![Last Update](https://img.shields.io/github/last-commit/Madness-Republic/madness-gdpr-consent-system)
 
 Lightweight, dependency-free, and modular GDPR Cookie Consent system with multi-language support, Admin Panel, and Proof of Consent.
@@ -123,7 +123,10 @@ The system uses CSS variables. You can override them in your main CSS:
 
 ## Update Log
 
-### v1.4.0 (Latest) - Embed for Apps and Shared Consent
+### v1.4.1 (Latest) - Shared Cookie Fix
+- **Two copies of the consent cookie**: when an old host-only cookie and a newer one on the common domain coexist (choice made on another subdomain), the module reads both, keeps the one on the common domain (the most recent) and deletes the host-only copy, whatever order the browser returns them in.
+
+### v1.4.0 - Embed for Apps and Shared Consent
 - **Embed without PHP**: `assets/js/embed.js` loads the settings from `embed_config.php` and builds banner and preferences by itself, for apps (e.g. Next.js) that cannot include `banner.php`. See "App Integration (embed.js)" below.
 - **Optional floating button**: `floating_button: false` hides the 🍪 icon; `window.ConsentManager.openPreferences()` opens the preferences from any link.
 - **One consent for all subdomains**: new `$gdpr_cookie_domain` (e.g. `.example.com`); an existing host-only cookie is moved to the common domain with its original expiry. The banner says the choice applies to all sites of the domain.

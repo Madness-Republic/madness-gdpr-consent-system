@@ -180,21 +180,41 @@ class ConsentManager {
         return this.consent ? JSON.parse(JSON.stringify(this.consent)) : null;
     }
 
-    getStoredConsent() {
+    // All copies of the consent cookie: with a shared domain there can be two with the same
+    // name (the old host-only one and the one on the common domain), in no guaranteed order.
+    getStoredConsents() {
         const nameEQ = this.cookieName + "=";
-        const ca = document.cookie.split(';');
-        for (let i = 0; i < ca.length; i++) {
-            let c = ca[i];
-            while (c.charAt(0) == ' ') c = c.substring(1, c.length);
-            if (c.indexOf(nameEQ) == 0) {
-                try {
-                    return JSON.parse(decodeURIComponent(c.substring(nameEQ.length, c.length)));
-                } catch (e) {
-                    return null;
-                }
+        const found = [];
+        document.cookie.split(';').forEach(c => {
+            c = c.replace(/^\s+/, '');
+            if (c.indexOf(nameEQ) !== 0) return;
+            try {
+                const value = JSON.parse(decodeURIComponent(c.substring(nameEQ.length)));
+                if (value && typeof value === 'object') found.push(value);
+            } catch (e) { /* unreadable copy: ignored */ }
+        });
+        return found;
+    }
+
+    getStoredConsent() {
+        const all = this.getStoredConsents();
+        if (all.length === 0) return null; // No consent found
+
+        const newest = (list) => list.reduce((a, b) => ((b.saved_at || 0) > (a.saved_at || 0) ? b : a));
+        let chosen;
+        if (this.cookieDomain) {
+            // Prefer the copy on the common domain (the most recent choice, possibly made on another subdomain)
+            const shared = all.filter(c => c.cookie_domain === this.cookieDomain);
+            chosen = shared.length ? newest(shared) : newest(all);
+            if (all.length > 1) {
+                // Drop the host-only copy, so later reads cannot pick it by chance
+                document.cookie = this.cookieName + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+                if (!shared.length) chosen.cookie_domain = ''; // still to migrate
             }
+        } else {
+            chosen = newest(all);
         }
-        return null; // No consent found
+        return chosen;
     }
 
     writeConsentCookie(expiresAt) {
