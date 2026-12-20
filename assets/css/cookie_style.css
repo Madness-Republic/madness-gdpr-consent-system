@@ -6,10 +6,12 @@
  * preferences window) to restyle the module; with embed.js use theme: 'host' so the site colours are
  * not applied. Every variable is optional: the default is the current look.
  *   Colours:  --gdpr-primary (titles), --gdpr-text, --gdpr-secondary (minor text), --gdpr-accent (switches, focus),
- *             --gdpr-link (links in the texts, default: text colour),
+ *             --gdpr-link (links in banner and preferences; defaults: text colour in the banner,
+ *             accent and secondary colour in the preferences window),
  *             --gdpr-bg (banner), --gdpr-modal-bg, --gdpr-modal-text, --gdpr-overlay, --gdpr-category-bg, --gdpr-border,
  *             --gdpr-btn-bg, --gdpr-btn-text, --gdpr-btn-border, --gdpr-switch-off
- *   Type:     --gdpr-font, --gdpr-font-heading, --gdpr-font-button, --gdpr-title-transform, --gdpr-button-transform
+ *   Type:     --gdpr-font, --gdpr-font-heading, --gdpr-font-button, --gdpr-title-transform, --gdpr-button-transform,
+ *             --gdpr-title-weight, --gdpr-modal-title-size
  *   Shape:    --gdpr-radius, --gdpr-button-radius, --gdpr-shadow, --gdpr-backdrop
  * Stable selectors: #gdpr-root, .gdpr-banner, .gdpr-banner-close, .gdpr-text, .gdpr-actions, .gdpr-btn,
  *   .gdpr-btn-accept, .gdpr-btn-reject, .gdpr-btn-customize, .gdpr-floating-btn, .gdpr-modal-overlay,
@@ -247,6 +249,25 @@
 .gdpr-modal-header h2 {
     color: var(--gdpr-primary);
     font-family: var(--gdpr-font-heading, inherit);
+    font-weight: var(--gdpr-title-weight, 700);
+    font-size: var(--gdpr-modal-title-size, 1.5rem);
+    line-height: 1.2;
+    margin: 0 36px 10px 0;
+}
+
+.gdpr-modal-header p {
+    margin: 0;
+}
+
+/* Links in the preferences window: same --gdpr-link as the banner (inline colours in older texts are overridden) */
+.gdpr-modal-header a {
+    color: var(--gdpr-link, var(--gdpr-accent)) !important;
+    text-decoration: underline;
+}
+
+.gdpr-modal-footer a {
+    color: var(--gdpr-link, var(--gdpr-secondary)) !important;
+    text-decoration: underline;
 }
 
 .gdpr-modal-close {

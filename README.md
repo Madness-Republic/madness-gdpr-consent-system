@@ -1,5 +1,5 @@
 # Madness GDPR Consent System
-![Version](https://img.shields.io/badge/version-1.4.2-orange.svg)
+![Version](https://img.shields.io/badge/version-1.4.3-orange.svg)
 ![Last Update](https://img.shields.io/github/last-commit/Madness-Republic/madness-gdpr-consent-system)
 
 Lightweight, dependency-free, and modular GDPR Cookie Consent system with multi-language support, Admin Panel, and Proof of Consent.
@@ -140,7 +140,11 @@ The system uses CSS variables. You can override them in your main CSS:
 
 ## Update Log
 
-### v1.4.2 (Latest) - App Theme and Clearer Categories
+### v1.4.3 (Latest) - Preferences Window Polish
+- **Title**: "Cookie Preferences" is bold and spaced from the text below (new `--gdpr-title-weight`, `--gdpr-modal-title-size`).
+- **Links**: the policy links in the preferences window use `--gdpr-link` like the banner; fixed inline colours removed (site defaults unchanged: accent in the intro, secondary colour in the footer).
+
+### v1.4.2 - App Theme and Clearer Categories
 - **Theme for apps**: `theme: 'host'` in `window.MadnessGDPR` (embed.js) skips the site colours; the app restyles banner and preferences with documented CSS variables (`--gdpr-*`) and stable class names. The site look is unchanged.
 - **Variables instead of fixed values**: fonts, uppercase, radii, borders, shadows, overlay, button background and switch colours are now `--gdpr-*` variables, with the previous values as defaults.
 - **Readable links**: the policy link in the banner no longer has a fixed white colour (new `--gdpr-link`, default: text colour); older configured texts with an inline colour are overridden too.

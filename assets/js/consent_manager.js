@@ -506,7 +506,7 @@ class ConsentManager {
         </div>
         <div class="gdpr-modal-footer">
             <div style="font-size: 0.8rem;">
-                <a id="gdpr-modal-privacy" href="#" style="color: var(--gdpr-secondary); text-decoration: underline;">Privacy Policy</a>
+                <a id="gdpr-modal-privacy" href="#">Privacy Policy</a>
             </div>
             ${brand}
             <button type="button" id="btn-save-prefs" class="gdpr-btn gdpr-btn-accept">Save Preferences</button>

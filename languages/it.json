@@ -9,7 +9,7 @@
     "btn_reject": "Solo Necessari",
     "btn_customize": "Personalizza",
     "modal_title": "Preferenze Cookie",
-    "modal_intro": "Qui puoi scegliere quali categorie di cookie abilitare. Leggi la <a href='{{privacy_url}}' style='color: var(--accent-turquoise); text-decoration: underline;'>Cookie Policy</a>. Le modifiche avranno effetto immediato.",
+    "modal_intro": "Qui puoi scegliere quali categorie di cookie abilitare. Leggi la <a href='{{privacy_url}}'>Cookie Policy</a>. Le modifiche avranno effetto immediato.",
     "cat_necessary": "Strettamente Necessari",
     "desc_necessary": "Questi cookie sono essenziali per il funzionamento del sito (es. salvataggio preferenze consenso). Non possono essere disattivati.",
     "cat_analytics": "Analitici e Statistica",

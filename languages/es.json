@@ -9,7 +9,7 @@
     "btn_reject": "Rechazar Todo",
     "btn_customize": "Personalizar",
     "modal_title": "Preferencias de Cookies",
-    "modal_intro": "Aquí puedes elegir qué categorías de cookies habilitar. Lee nuestra <a href='{{privacy_url}}' style='color: var(--accent-turquoise); text-decoration: underline;'>Política de Cookies</a>. Los cambios tienen efecto inmediato.",
+    "modal_intro": "Aquí puedes elegir qué categorías de cookies habilitar. Lee nuestra <a href='{{privacy_url}}'>Política de Cookies</a>. Los cambios tienen efecto inmediato.",
     "cat_necessary": "Estrictamente Necesarias",
     "desc_necessary": "Estas cookies son esenciales para el funcionamiento del sitio (ej. guardar preferencias de consentimiento). No se pueden desactivar.",
     "cat_analytics": "Analíticas y Estadística",
