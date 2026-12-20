@@ -212,6 +212,9 @@ if (!isset($gdpr_version))
                 <li>
                     <?php echo $tech['impl_blocking']; ?>
                 </li>
+                <li>
+                    <?php echo $tech['impl_embed'] ?? ''; ?>
+                </li>
             </ul>
         </section>
 

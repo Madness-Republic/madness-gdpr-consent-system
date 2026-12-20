@@ -1,5 +1,5 @@
 # Madness GDPR Consent System
-![Version](https://img.shields.io/badge/version-1.4.4-orange.svg)
+![Version](https://img.shields.io/badge/version-1.4.5-orange.svg)
 ![Last Update](https://img.shields.io/github/last-commit/Madness-Republic/madness-gdpr-consent-system)
 
 Lightweight, dependency-free, and modular GDPR Cookie Consent system with multi-language support, Admin Panel, and Proof of Consent.
@@ -140,7 +140,12 @@ The system uses CSS variables. You can override them in your main CSS:
 
 ## Update Log
 
-### v1.4.4 (Latest) - Admin Colours Applied Again
+### v1.4.5 (Latest) - System Check, Updater and Docs
+- **Real log protection test**: the System Check writes a probe file in `logs/`, tries to download it over HTTP and deletes it. The old check only looked for `logs/.htaccess`, which protects nothing on nginx. The fix hint includes the nginx rule.
+- **Updater fixed**: update check and download use the `main` branch (they pointed to a `master` branch that does not exist). Before overwriting, the package is checked (it must contain the module and a newer version) and the current files are zipped to `logs/backup_before_<version>_<date>.zip`. `config.php`, `logs/` and `content/` are still never overwritten.
+- **Installation guide and technical documentation** updated to v1.4: X close, Google tags only after consent, colours as defaults, nginx protection, apps and subdomains (`embed.js`), policy updates and re-consent, log retention left to the controller.
+
+### v1.4.4 - Admin Colours Applied Again
 - **Fix (regression from v1.4.0)**: the colours and opacity set in the admin panel were overridden by the module's own CSS defaults whenever `banner.php` is included in `<body>` (only the button gradient was applied). They now win over the defaults, while a page that sets the `--gdpr-*` variables itself (on `body` or `#gdpr-root`, e.g. to follow a light/dark theme) still wins over them.
 - **Admin colours are the default**: the admin panel now says so; sites with their own theme and apps with `theme: 'host'` keep their own colours.
 - **Accent colour**: new optional `$gdpr_col_accent` (links, switches); empty = the page's accent.

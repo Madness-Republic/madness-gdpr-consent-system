@@ -190,7 +190,7 @@ if (!isset($gdpr_version))
         <section class="card">
             <h2><span class="step-number">4</span> <?php echo $guide['step4_title']; ?></h2>
             <p><?php echo $guide['step4_desc']; ?></p>
-            <code>:root {<br>&nbsp;&nbsp;--gdpr-primary: #yourcolor;<br>&nbsp;&nbsp;--gdpr-font: 'Your Font', sans-serif;<br>}</code>
+            <code>body {<br>&nbsp;&nbsp;--gdpr-bg: #ffffff;<br>&nbsp;&nbsp;--gdpr-text: #1d1d1f;<br>&nbsp;&nbsp;--gdpr-primary: #yourcolor;<br>&nbsp;&nbsp;--gdpr-accent: #youraccent;<br>&nbsp;&nbsp;--gdpr-font: 'Your Font', sans-serif;<br>}</code>
         </section>
 
         <section class="card">
@@ -203,8 +203,9 @@ if (!isset($gdpr_version))
             <h2><span class="step-number">6</span> <?php echo $guide['step6_title']; ?></h2>
             <p><?php echo $guide['step6_desc']; ?></p>
             <div class="note" style="border-color: #10b981; background: rgba(16, 185, 129, 0.1);">
-                Directory: <code>gdpr/logs/</code> <br>
-                Chmod: <code>755</code> (o <code>775</code>)
+                Directory: <code><?php echo $gdpr_folder; ?>/logs/</code> <br>
+                Chmod: <code>755</code> / <code>775</code><br>
+                nginx: <code>location ^~ /<?php echo $gdpr_folder; ?>/logs/ { deny all; return 404; }</code>
             </div>
         </section>
 
@@ -215,6 +216,20 @@ if (!isset($gdpr_version))
             <div class="note" style="border-color: #3b82f6; background: rgba(59, 130, 246, 0.1);">
                 <?php echo $guide['step7_note']; ?>
             </div>
+        </section>
+
+        <section class="card">
+            <h2><span class="step-number">8</span> <?php echo $guide['step8_title']; ?></h2>
+            <p><?php echo $guide['step8_desc']; ?></p>
+            <code>&lt;script&gt;<br>&nbsp;&nbsp;window.dataLayer = window.dataLayer || [];<br>&nbsp;&nbsp;function gtag(){dataLayer.push(arguments);}<br>&nbsp;&nbsp;gtag('consent', 'default', {ad_storage: 'denied', ad_user_data: 'denied',<br>&nbsp;&nbsp;&nbsp;&nbsp;ad_personalization: 'denied', analytics_storage: 'denied', wait_for_update: 500});<br>&nbsp;&nbsp;window.MadnessGDPR = { floating_button: false, lang: 'it', privacy_url: '/privacy', theme: 'host' };<br>&lt;/script&gt;<br>&lt;script src="https://www.example.com/<?php echo $gdpr_folder; ?>/assets/js/embed.js" async&gt;&lt;/script&gt;</code>
+            <div class="note">
+                <?php echo $guide['step8_note']; ?>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2><span class="step-number">9</span> <?php echo $guide['step9_title']; ?></h2>
+            <p><?php echo $guide['step9_desc']; ?></p>
         </section>
 
         <footer>

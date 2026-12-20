@@ -18,7 +18,7 @@ if (!class_exists('ZipArchive')) {
 }
 
 $repo = 'Madness-Republic/madness-gdpr-consent-system';
-$zip_url = "https://github.com/{$repo}/archive/refs/heads/master.zip";
+$zip_url = "https://github.com/{$repo}/archive/refs/heads/main.zip";
 $temp_zip = sys_get_temp_dir() . '/gdpr_update.zip';
 $extract_to = sys_get_temp_dir() . '/gdpr_update_extract_' . time();
 
@@ -53,7 +53,7 @@ if ($zip->open($temp_zip) === TRUE) {
     exit;
 }
 
-// 3. Identify the folder inside the ZIP (e.g. madness-gdpr-consent-system-master)
+// 3. Identify the folder inside the ZIP (e.g. madness-gdpr-consent-system-main)
 $files = scandir($extract_to);
 $inner_folder = '';
 foreach ($files as $f) {
@@ -63,10 +63,38 @@ foreach ($files as $f) {
     }
 }
 
-if (empty($inner_folder)) {
+if (empty($inner_folder)
+    || !is_file($inner_folder . '/VERSION')
+    || !is_file($inner_folder . '/banner.php')
+    || !is_file($inner_folder . '/assets/js/consent_manager.js')) {
     echo json_encode(['success' => false, 'error' => 'Invalid update package structure.']);
     exit;
 }
+
+// Never go back to an older version
+$new_version = trim((string) file_get_contents($inner_folder . '/VERSION'));
+$old_version = trim((string) @file_get_contents(__DIR__ . '/../VERSION'));
+if (!preg_match('/^\d+\.\d+\.\d+$/', $new_version) || ($old_version !== '' && version_compare($new_version, $old_version, '<'))) {
+    echo json_encode(['success' => false, 'error' => 'Update package version is not newer (' . $new_version . ').']);
+    exit;
+}
+
+// Backup of the current module files (not logs/), so the update can be undone by hand
+$backup_dir = __DIR__ . '/../logs';
+$backup_file = $backup_dir . '/backup_before_' . preg_replace('/[^0-9.]/', '', $new_version) . '_' . date('Ymd_His') . '.zip';
+$module_root = realpath(__DIR__ . '/../');
+$bk = new ZipArchive;
+if (!is_dir($backup_dir) || $bk->open($backup_file, ZipArchive::CREATE) !== TRUE) {
+    echo json_encode(['success' => false, 'error' => 'Could not create the backup in logs/; update not applied.']);
+    exit;
+}
+$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($module_root, FilesystemIterator::SKIP_DOTS));
+foreach ($it as $f) {
+    $rel = substr($f->getPathname(), strlen($module_root) + 1);
+    if (strpos($rel, 'logs' . DIRECTORY_SEPARATOR) === 0 || strpos($rel, '.git' . DIRECTORY_SEPARATOR) === 0) continue;
+    $bk->addFile($f->getPathname(), $rel);
+}
+$bk->close();
 
 // 4. Update Files recursively
 $source = $inner_folder;
@@ -116,7 +144,7 @@ try {
     rrmdir($extract_to);
     unlink($temp_zip);
 
-    echo json_encode(['success' => true]);
+    echo json_encode(['success' => true, 'version' => $new_version, 'backup' => 'logs/' . basename($backup_file)]);
 } catch (Exception $e) {
     echo json_encode(['success' => false, 'error' => 'File replacement failed: ' . $e->getMessage()]);
 }

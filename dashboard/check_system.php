@@ -23,7 +23,7 @@ $fix_error = "";
 
 // --- AUTO-FIX LOGIC ---
 if (isset($_GET['fix'])) {
-    if ($_GET['fix'] === 'htaccess') {
+    if ($_GET['fix'] === 'logs_http' || $_GET['fix'] === 'htaccess') {
         $logs_dir = $root_dir . 'logs/';
         if (is_dir($logs_dir) && is_writable($logs_dir)) {
             $htaccess_content = "<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n    Order Deny,Allow\n    Deny from all\n</IfModule>";
@@ -68,15 +68,43 @@ if (!is_dir($logs_dir)) {
         'fix' => $t['sys_fix_logs_writable']
     ];
 
-    // 3. .htaccess Protection
-    $htaccess = $logs_dir . '.htaccess';
+    // 3. Real protection test: a probe file in logs/ must NOT be downloadable over HTTP.
+    // Works with any web server (an .htaccess file alone protects nothing on nginx).
+    $probe_name = '.gdpr_probe_' . bin2hex(random_bytes(6)) . '.csv';
+    $probe_path = $logs_dir . $probe_name;
+    $probe_status = 'warning';
+    $probe_msg = $t['sys_msg_logs_untestable'];
+    if (is_writable($logs_dir) && file_put_contents($probe_path, "probe\n") !== false) {
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        $base_path = rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME']))), '/');
+        $probe_url = ($https ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . $base_path . '/logs/' . $probe_name;
+        $code = 0;
+        if (function_exists('curl_init')) {
+            $ch = curl_init($probe_url);
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 5, CURLOPT_NOBODY => false]);
+            curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+        } else {
+            $headers = @get_headers($probe_url);
+            if ($headers && preg_match('/\s(\d{3})\s/', $headers[0], $m)) $code = (int) $m[1];
+        }
+        @unlink($probe_path);
+        if ($code === 200) {
+            $probe_status = 'fail';
+            $probe_msg = $t['sys_msg_logs_public'];
+        } elseif ($code >= 300) {
+            $probe_status = 'pass';
+            $probe_msg = $t['sys_msg_logs_protected'] . ' (HTTP ' . $code . ')';
+        }
+    }
     $results[] = [
-        'id' => 'htaccess',
-        'name' => $t['sys_check_htaccess'],
-        'status' => file_exists($htaccess) ? 'pass' : 'fail',
-        'msg' => file_exists($htaccess) ? $t['sys_msg_ok'] : $t['sys_msg_protection_missing'],
-        'fix' => $t['sys_fix_htaccess'],
-        'allow_auto_fix' => true
+        'id' => 'logs_http',
+        'name' => $t['sys_check_logs_http'],
+        'status' => $probe_status,
+        'msg' => $probe_msg,
+        'fix' => $t['sys_fix_logs_http'],
+        'allow_auto_fix' => stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'apache') !== false
     ];
 }
 

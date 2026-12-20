@@ -15,8 +15,8 @@ $repo = 'Madness-Republic/madness-gdpr-consent-system';
 $local_version_file = __DIR__ . '/../VERSION';
 $local_version = trim(@file_get_contents($local_version_file) ?: '1.0.0');
 
-// Use GitHub API to get the latest release or just the VERSION file from master
-$github_version_url = "https://raw.githubusercontent.com/{$repo}/master/VERSION";
+// VERSION file of the default branch (main)
+$github_version_url = "https://raw.githubusercontent.com/{$repo}/main/VERSION";
 
 $ch = curl_init();
 curl_setopt($ch, CURLOPT_URL, $github_version_url);
