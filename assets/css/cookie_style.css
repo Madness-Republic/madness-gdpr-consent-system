@@ -13,6 +13,8 @@
  *   Type:     --gdpr-font, --gdpr-font-heading, --gdpr-font-button, --gdpr-title-transform, --gdpr-button-transform,
  *             --gdpr-title-weight, --gdpr-modal-title-size
  *   Shape:    --gdpr-radius, --gdpr-button-radius, --gdpr-shadow, --gdpr-backdrop
+ *   Position: --gdpr-fab-bottom, --gdpr-fab-right (floating button, default 20px each), e.g. to clear a
+ *             toolbar fixed at the bottom of the page; can be set inside a media query
  * Stable selectors: #gdpr-root, .gdpr-banner, .gdpr-banner-close, .gdpr-text, .gdpr-actions, .gdpr-btn,
  *   .gdpr-btn-accept, .gdpr-btn-reject, .gdpr-btn-customize, .gdpr-floating-btn, .gdpr-modal-overlay,
  *   .gdpr-modal, .gdpr-modal-close, .gdpr-category, .gdpr-switch, .gdpr-slider, .gdpr-system-info.
@@ -183,8 +185,8 @@
 /* Floating Button */
 .gdpr-floating-btn {
     position: fixed;
-    bottom: 20px;
-    right: 20px;
+    bottom: var(--gdpr-fab-bottom, 20px);
+    right: var(--gdpr-fab-right, 20px);
     width: 40px;
     height: 40px;
     border-radius: 50%;

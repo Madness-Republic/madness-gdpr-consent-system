@@ -148,12 +148,20 @@ Automatic update from the dashboard is **off by default**: the package is downlo
 - **Manual update (recommended)**: copy the files of the new version over the module folder, without `config.php`, `logs/` and `content/`.
 - **Automatic update**: write `$gdpr_auto_update = true;` in `config.php` (it cannot be turned on from the dashboard). The dashboard then shows the "Update now" button when a newer version exists; it backs up the current files in `logs/` before copying.
 
+**Floating button position.** A page with its own fixed bar at the bottom can move the cookie button with `--gdpr-fab-bottom` and `--gdpr-fab-right` (default `20px`), set on `body` or `#gdpr-root`, also inside a media query:
+```css
+@media (max-width: 767px) { body { --gdpr-fab-bottom: 72px; } }
+```
+
 ## Tracking Hosts
 `$gdpr_tracking_hosts` lists the hosts where GA4 and Google Ads may load, e.g. `['www.example.com', 'example.com']`; `'.example.com'` covers the domain and all its subdomains. On any other host (a copy on `localhost` or `127.0.0.1`, a test server) banner, consent log and consent cookie work as usual but `gtag.js` is never loaded, even after "Accept all", so tests do not reach your analytics. An empty or missing list keeps the old behaviour (every host). The same list applies to apps using `embed.js`. Only tags loaded by the module are affected: a page that loads `gtag.js` by itself is not.
 
 ## Update Log
 
-### v1.4.9 (Latest) - Tracking Hosts
+### v1.4.10 (Latest) - Floating Button Position
+- **Floating button can be moved per page**: new CSS variables `--gdpr-fab-bottom` and `--gdpr-fab-right` (default `20px`, so nothing changes unless a page sets them), e.g. to keep the button clear of a toolbar fixed at the bottom on phones.
+
+### v1.4.9 - Tracking Hosts
 - **Google tags only on listed hosts**: new `$gdpr_tracking_hosts` in `config.php` (not editable from the dashboard, which keeps it on save). On hosts not in the list, `gtag.js` is not loaded at all; banner, log and consent cookie are unchanged. Empty or missing list = previous behaviour. See "Tracking Hosts".
 
 ### v1.4.8 - Automatic Update Off by Default
