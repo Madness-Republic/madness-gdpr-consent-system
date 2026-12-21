@@ -135,6 +135,52 @@ if (!function_exists('gdpr_public_settings')) {
     }
 
     /**
+     * Days to keep the consent logs ($gdpr_log_retention_days); 0 = never delete (default).
+     */
+    function gdpr_log_retention_days()
+    {
+        ob_start();
+        include __DIR__ . '/config.php';
+        ob_end_clean();
+        return isset($gdpr_log_retention_days) ? max(0, (int) $gdpr_log_retention_days) : 0;
+    }
+
+    /**
+     * Deletes logs/consent_YYYY-MM-DD.csv files older than $days days (by the date in the name).
+     * Runs at most once a day: logs/.last_prune holds the date of the last run.
+     */
+    function gdpr_prune_logs($log_dir, $days)
+    {
+        if ($days < 1 || !is_dir($log_dir)) {
+            return 0;
+        }
+        $today = date('Y-m-d');
+        $fp = @fopen($log_dir . '/.last_prune', 'c+');
+        if (!$fp) {
+            return 0;
+        }
+        $deleted = 0;
+        if (flock($fp, LOCK_EX | LOCK_NB)) {
+            if (trim((string) stream_get_contents($fp)) !== $today) {
+                $cutoff = date('Y-m-d', strtotime("-$days days"));
+                foreach (glob($log_dir . '/consent_*.csv') ?: [] as $file) {
+                    if (preg_match('/^consent_(\d{4}-\d{2}-\d{2})\.csv$/', basename($file), $m) &&
+                        strcmp($m[1], $cutoff) < 0 && is_file($file) && !is_link($file) && @unlink($file)) {
+                        $deleted++;
+                    }
+                }
+                ftruncate($fp, 0);
+                rewind($fp);
+                fwrite($fp, $today);
+                fflush($fp);
+            }
+            flock($fp, LOCK_UN);
+        }
+        fclose($fp);
+        return $deleted;
+    }
+
+    /**
      * Origins allowed to use the module from another site (CORS), e.g. 'https://community.example.com'.
      */
     function gdpr_allowed_origins()

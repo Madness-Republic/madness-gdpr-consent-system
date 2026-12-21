@@ -127,7 +127,7 @@ The admin panel (`gdpr/dashboard/index.php`) allows you to:
 4.  The system will automatically detect the new language. Go to the **Admin Dashboard** and select it in the "Enabled Languages" section.
 
 ### Proof of Consent
-Consent logs are stored daily in `gdpr/logs/` as CSV files. They contain date/time, consent ID, IP with the last part masked (IPv4 last octet; IPv6 keeps the first 48 bits), the choices, the browser user agent and the site. These are **pseudonymised personal data, not anonymous data**: mention them in your privacy policy. On Apache the `.htaccess` in `logs/` protects them; on nginx add the `location ^~ /gdpr/logs/ { deny all; }` rule. The module never deletes the logs automatically: how long to keep them is the owner's decision.
+Consent logs are stored daily in `gdpr/logs/` as CSV files. They contain date/time, consent ID, IP with the last part masked (IPv4 last octet; IPv6 keeps the first 32 bits), the choices, the browser user agent and the site. These are **pseudonymised personal data, not anonymous data**: mention them in your privacy policy. On Apache the `.htaccess` in `logs/` protects them; on nginx add the `location ^~ /gdpr/logs/ { deny all; }` rule. How long to keep them is the owner's decision: set `$gdpr_log_retention_days` in `config.php` (e.g. `730` = 2 years) and the module deletes the older daily files, at most once a day when a consent is logged; with `0` (default) it never deletes them.
 
 ### Policy Templates Warning
 > [!WARNING]
@@ -158,7 +158,11 @@ Automatic update from the dashboard is **off by default**: the package is downlo
 
 ## Update Log
 
-### v1.4.10 (Latest) - Floating Button Position
+### v1.4.11 (Latest) - Log Retention and IPv6 /32
+- **Automatic log retention**: new `$gdpr_log_retention_days` in `config.php` (not editable from the dashboard, which keeps it on save). Daily `logs/consent_YYYY-MM-DD.csv` files older than that many days are deleted, at most once a day, when a consent is logged. `0` or missing = never delete (previous behaviour).
+- **IPv6 masked to /32**: the consent log keeps only the first 32 bits of IPv6 addresses (was 48).
+
+### v1.4.10 - Floating Button Position
 - **Floating button can be moved per page**: new CSS variables `--gdpr-fab-bottom` and `--gdpr-fab-right` (default `20px`, so nothing changes unless a page sets them), e.g. to keep the button clear of a toolbar fixed at the bottom on phones.
 
 ### v1.4.9 - Tracking Hosts

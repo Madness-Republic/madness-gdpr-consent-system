@@ -38,7 +38,7 @@ The module sends Google the `ad_storage`, `analytics_storage`, `ad_user_data` an
 
 ## 4. Consent Log
 The system generates a unique **Consent ID** for every choice and logs it to server-side CSV files (`gdpr/logs/`, one per day).
-Each row contains: date and time, consent ID, IP with the last part masked (IPv4 last octet; IPv6 keeps the first 48 bits), the choices with the policy version, the browser user agent and the site where the choice was made. These are **pseudonymised personal data, not anonymous data**: describe them in your privacy policy and keep them only as long as needed. The module never deletes the logs automatically; retention is the owner's decision.
+Each row contains: date and time, consent ID, IP with the last part masked (IPv4 last octet; IPv6 keeps the first 32 bits), the choices with the policy version, the browser user agent and the site where the choice was made. These are **pseudonymised personal data, not anonymous data**: describe them in your privacy policy and keep them only as long as needed. Retention is the owner's decision: with `$gdpr_log_retention_days` (e.g. 730 = 2 years) daily files older than that are deleted, at most once a day when a consent is logged (by the date in the file name); with 0 (default) the module never deletes them.
 
 ## 5. Generic Script Blocking
 To block other third-party `<script>` tags, modify their tags:
@@ -60,7 +60,7 @@ These scripts run only after the user grants consent for the specific category.
 - **System Check**: the dashboard tool verifies PHP requirements and permissions, and tests the `logs/` protection with a real HTTP request (403/404 = protected, 200 = public, anything else = could not verify).
 - **Updates**: automatic update from the dashboard is off unless `config.php` sets `$gdpr_auto_update = true;` (the package from GitHub is not signed). Manual update: copy the new files over the module, without `config.php`, `logs/` and `content/`.
 - **Name-Agnostic Deployment**: the auto-installer detects the installation directory name and builds the include path from it.
-- **IP masking**: as a data minimisation measure, the last octet of IPv4 addresses is masked and IPv6 addresses keep only the first 48 bits before they are written to the log. The result is still personal data (pseudonymised).
+- **IP masking**: as a data minimisation measure, the last octet of IPv4 addresses is masked and IPv6 addresses keep only the first 32 bits before they are written to the log. The result is still personal data (pseudonymised).
 
 ## 7. Licensing
 The project is licensed under the **Apache License 2.0** (see the `LICENSE` file), a permissive license that:

@@ -20,6 +20,7 @@ $gdpr_allowed_origins = []; // e.g. ['https://app.example.com']: sites allowed t
 // the consent log and the consent cookie work but nothing is sent to Google. '.example.com' also covers
 // all its subdomains. [] = every host (behaviour before v1.4.9). Apps using embed.js follow this list too.
 $gdpr_tracking_hosts = []; // e.g. ['www.example.com', 'example.com', 'app.example.com']
+$gdpr_log_retention_days = 0; // days to keep the consent logs (e.g. 730 = 2 years); older daily files are deleted; 0 = never
 $gdpr_enable_branding = true; // Show 'Madness' Branding
 $gdpr_auto_update = false; // true = allow the dashboard to install updates from GitHub (the package is not signed)
 $gdpr_enabled_languages = ['it', 'en'];

@@ -3,7 +3,8 @@
  * Madness GDPR - Consent Logger (Proof of Consent)
  * 
  * Receives consent data from consent_manager.js and logs it to a CSV file.
- * IP addresses are anonymized.
+ * IP addresses are masked (pseudonymised, not anonymous). Logs older than
+ * $gdpr_log_retention_days days are deleted (0 = never).
  */
 
 require_once __DIR__ . '/gdpr_settings.php';
@@ -78,10 +79,10 @@ if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
     $ip_parts[] = '0';
     $anonymized_ip = implode('.', $ip_parts);
 } elseif (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-    // Keep the first 48 bits, zero the rest (2001:db8:abcd:1::5 -> 2001:db8:abcd::)
+    // Keep the first 32 bits, zero the rest (2001:db8:abcd:1::5 -> 2001:db8::)
     $packed = inet_pton($ip);
     $anonymized_ip = $packed !== false
-        ? inet_ntop(substr($packed, 0, 6) . str_repeat("\0", 10))
+        ? inet_ntop(substr($packed, 0, 4) . str_repeat("\0", 12))
         : '0.0.0.0';
 } else {
     $anonymized_ip = '0.0.0.0';
@@ -139,6 +140,7 @@ if ($fp && flock($fp, LOCK_EX)) {
     fflush($fp);
     flock($fp, LOCK_UN);
     fclose($fp);
+    gdpr_prune_logs($log_dir, gdpr_log_retention_days()); // retention, at most once a day
     echo json_encode(['status' => 'success']);
 } else {
     if ($fp) {
